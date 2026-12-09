@@ -2,9 +2,9 @@
 // Money: unit prices are Int (VND), document totals are BigInt (VND).
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
   importFileExtension = "js"
 }
 
@@ -114,6 +114,25 @@ enum SocialPostStatus {
 enum AiGenerationKind {
   PRODUCT_DESCRIPTION
   SOCIAL_CAPTION
+  AD_CAMPAIGN
+}
+
+enum AdCampaignStatus {
+  DRAFT
+  AI_GENERATED
+  IN_REVIEW
+  APPROVED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  FAILED
+  REJECTED
+}
+
+enum AdObjective {
+  AWARENESS
+  TRAFFIC
+  ENGAGEMENT
 }
 
 // ───────────────────────── Auth & users ─────────────────────────
@@ -143,14 +162,17 @@ model StaffUser {
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime?
 
-  assignedRfqs   Rfq[]          @relation("RfqAssignee")
+  assignedRfqs   Rfq[]           @relation("RfqAssignee")
   createdQuotes  Quote[]
   payments       Payment[]
-  socialPosts    SocialPost[]   @relation("SocialPostCreator")
-  approvedPosts  SocialPost[]   @relation("SocialPostApprover")
+  socialPosts    SocialPost[]    @relation("SocialPostCreator")
+  approvedPosts  SocialPost[]    @relation("SocialPostApprover")
   aiGenerations  AiGeneration[]
   mediaAssets    MediaAsset[]
   socialAccounts SocialAccount[]
+  adAccounts     AdAccount[]
+  adCampaigns    AdCampaign[]    @relation("AdCampaignCreator")
+  approvedAds    AdCampaign[]    @relation("AdCampaignApprover")
 }
 
 model Customer {
@@ -273,6 +295,7 @@ model Product {
   variants      ProductVariant[]
   socialPosts   SocialPost[]
   aiGenerations AiGeneration[]
+  adCampaigns   AdCampaign[]
 
   @@index([status, categoryId])
   @@index([brandId])
@@ -731,4 +754,72 @@ model AiGeneration {
   createdBy   StaffUser?       @relation(fields: [createdById], references: [id])
   createdAt   DateTime         @default(now())
   socialPosts SocialPost[]
+  adCampaigns AdCampaign[]
+}
+
+// ───────────────────────── Ads (Meta Marketing API) ─────────────────────────
+
+/// A Meta ad account the business allows the system to run ads on.
+model AdAccount {
+  id             String       @id @default(cuid())
+  name           String
+  /// Meta ad account id without the "act_" prefix
+  externalId     String       @unique
+  /// Facebook Page the ads are published as
+  pageId         String
+  accessTokenEnc String
+  currency       String       @default("VND")
+  /// Hard cap (VND/day) on the summed daily budget of all running campaigns
+  dailyBudgetCap BigInt
+  isActive       Boolean      @default(true)
+  connectedById  String?
+  connectedBy    StaffUser?   @relation(fields: [connectedById], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  campaigns      AdCampaign[]
+}
+
+/// An ad campaign proposal. Money is only spent after a person with ads.approve approves and launches it.
+model AdCampaign {
+  id                 String           @id @default(cuid())
+  name               String
+  adAccountId        String
+  adAccount          AdAccount        @relation(fields: [adAccountId], references: [id])
+  productId          String?
+  product            Product?         @relation(fields: [productId], references: [id])
+  objective          AdObjective
+  status             AdCampaignStatus @default(DRAFT)
+  dailyBudget        BigInt
+  startAt            DateTime
+  endAt              DateTime
+  /// { ageMin, ageMax, genders, interests[] }
+  targeting          Json
+  primaryText        String
+  headline           String
+  description        String?
+  callToAction       String
+  imageUrl           String?
+  link               String
+  aiRationale        String?
+  aiGenerationId     String?
+  aiGeneration       AiGeneration?    @relation(fields: [aiGenerationId], references: [id])
+  externalCampaignId String?
+  externalAdSetId    String?
+  externalAdId       String?
+  /// { impressions, reach, clicks, spend, ctr, cpc }
+  metrics            Json?
+  metricsUpdatedAt   DateTime?
+  error              String?
+  launchedAt         DateTime?
+  createdById        String?
+  createdBy          StaffUser?       @relation("AdCampaignCreator", fields: [createdById], references: [id])
+  approvedById       String?
+  approvedBy         StaffUser?       @relation("AdCampaignApprover", fields: [approvedById], references: [id])
+  approvedAt         DateTime?
+  deletedAt          DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([status])
+  @@index([adAccountId, status])
 }
