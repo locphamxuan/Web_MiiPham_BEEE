@@ -57,7 +57,7 @@ services:
     build:
       context: "${FRONTEND_DIR:-../../Web_MiiPham_FEEE}"
       dockerfile: apps/admin/Dockerfile
-      args: { API_URL: "http://api:4000" }
+      args: { API_URL: "http://api:4000", NEXT_PUBLIC_WEB_URL: "https://${WEB_DOMAIN}" }
     restart: unless-stopped
     environment:
       API_URL: http://api:4000
