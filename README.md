@@ -46,5 +46,7 @@ Xem [docs/deployment.md](docs/deployment.md): demo trên Vercel + Supabase, ho�
 
 ## AI & mạng xã hội
 
-- AI dùng Claude (Anthropic) qua adapter `AiProvider` (`apps/api/src/modules/ai`). Cấu hình `ANTHROPIC_API_KEY` hoặc đăng nhập `ant auth login`.
+- AI viết nội dung qua adapter `AiProvider` (`apps/api/src/modules/ai`), chọn bằng `AI_PROVIDER`:
+  - `anthropic` – Claude: cấu hình `ANTHROPIC_API_KEY` hoặc đăng nhập `ant auth login`.
+  - `gemini` – Google Gemini, có gói miễn phí: lấy key tại https://aistudio.google.com/apikey, đặt `GEMINI_API_KEY` (model mặc định `GEMINI_MODEL=gemini-3.8-flash`). Lưu ý: dữ liệu gửi qua gói miễn phí có thể được Google dùng để cải thiện sản phẩm – chỉ gửi dữ liệu sản phẩm đã công khai (hệ thống không gửi giá nhập, nhà cung cấp hay dữ liệu khách hàng).
 - Đăng bài: Facebook Page, Instagram Business (Graph API) và Zalo OA – cần app được Meta/Zalo cấp quyền. Token kênh được mã hoá AES-256-GCM.

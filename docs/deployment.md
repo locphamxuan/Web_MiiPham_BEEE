@@ -58,7 +58,9 @@ Biến môi trường (Project → Settings → Environment Variables):
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | key S3 của Supabase |
 | `S3_PUBLIC_URL` | `https://<ref>.supabase.co/storage/v1/object/public/b2b-media` |
 | `SMTP_*` | tuỳ chọn – nếu không cấu hình, email gửi lỗi sẽ chỉ ghi log, không làm hỏng đơn hàng |
-| `ANTHROPIC_API_KEY` | tuỳ chọn – cần cho tính năng AI viết nội dung |
+| `AI_PROVIDER` | `gemini` (miễn phí, hợp cho demo) hoặc `anthropic` (Claude) |
+| `GEMINI_API_KEY` | khi dùng Gemini – tạo miễn phí tại https://aistudio.google.com/apikey |
+| `ANTHROPIC_API_KEY` | khi dùng Claude |
 
 Kiểm tra: `https://<api>.vercel.app/api/v1/health` trả `{"status":"ok","db":"up"}`.
 
