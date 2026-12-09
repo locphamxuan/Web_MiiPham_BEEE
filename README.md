@@ -36,6 +36,10 @@ pnpm --filter @b2b/api test        # unit
 pnpm --filter @b2b/api test:e2e    # e2e trên DB b2b_test (tạo sẵn bởi infra/postgres/init.sql)
 ```
 
+## Triển khai
+
+Xem [docs/deployment.md](docs/deployment.md): demo trên Vercel + Supabase, hoặc chạy thật trên VPS bằng Docker Compose (Caddy HTTPS, backup tự động).
+
 ## Quy trình nhánh
 
 `main` (bản ổn định) ← `dev` (tích hợp) ← `feat/*`, `fix/*`, `chore/*`… tạo từ `dev`, merge qua Pull Request.

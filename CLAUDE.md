@@ -16,7 +16,7 @@
 - `apps/api` – NestJS 12 (**ESM only**: relative imports need the `.js` suffix), Prisma 7 + PostgreSQL, Vitest (+SWC) tests.
 - `packages/shared` – zod schemas, status enums, state machines, permissions, pricing helpers. **The same package is copied in the frontend repo (`Web_MiiPham_FEEE`)** – any change here must be mirrored there in the same release.
 - Frontend (storefront + admin, Next.js) lives in the separate repo `Web_MiiPham_FEEE`; both call this API through a same-origin `/api/v1` rewrite.
-- `infra/` – docker compose (Postgres, SeaweedFS S3 storage, Mailpit).
+- `infra/` – dev compose (Postgres, SeaweedFS S3, Mailpit) and production compose for a VPS (Caddy, backups). Deployment guide: `docs/deployment.md` (demo: API on Vercel + Supabase).
 
 ## Business rules to preserve
 
