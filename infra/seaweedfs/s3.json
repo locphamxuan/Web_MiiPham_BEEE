@@ -1,0 +1,10 @@
+{
+  "identities": [
+    {
+      "name": "app",
+      "credentials": [{ "accessKey": "b2b_storage", "secretKey": "b2b_storage_dev_secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    },
+    { "name": "anonymous", "actions": ["Read"] }
+  ]
+}
