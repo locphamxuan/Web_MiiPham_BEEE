@@ -19,6 +19,7 @@
     "@anthropic-ai/sdk": "^1.18.0",
     "@aws-sdk/client-s3": "^3.1186.0",
     "@b2b/shared": "workspace:*",
+    "@google/genai": "^3.8.0",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",

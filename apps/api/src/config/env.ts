@@ -30,6 +30,10 @@ const envSchema = z.object({
   ADMIN_URL: z.string().default('http://localhost:3001'),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-opus-5-5'),
+  // Which AI vendor generates marketing drafts: anthropic (Claude) or gemini (Google, has a free tier).
+  AI_PROVIDER: z.enum(['anthropic', 'gemini']).default('anthropic'),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-3.8-flash'),
   META_APP_ID: z.string().optional(),
   META_APP_SECRET: z.string().optional(),
   META_GRAPH_VERSION: z.string().default('v23.0'),
