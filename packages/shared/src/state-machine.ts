@@ -1,4 +1,4 @@
-import { OrderStatus, QuoteStatus, RfqStatus, SocialPostStatus, ProductStatus } from './status';
+import { AdCampaignStatus, OrderStatus, QuoteStatus, RfqStatus, SocialPostStatus, ProductStatus } from './status';
 
 type Transitions<S extends string> = Readonly<Record<S, readonly S[]>>;
 
@@ -44,6 +44,22 @@ export const SOCIAL_POST_TRANSITIONS: Transitions<SocialPostStatus> = {
   PUBLISHED: [],
   FAILED: [SocialPostStatus.Scheduled, SocialPostStatus.Draft],
   REJECTED: [SocialPostStatus.Draft],
+};
+
+/**
+ * Ad campaigns: nothing spends money until a person with `ads.approve` approves AND launches it.
+ * ACTIVE is only reached through the launch/resume endpoints (budget caps are checked there).
+ */
+export const AD_CAMPAIGN_TRANSITIONS: Transitions<AdCampaignStatus> = {
+  DRAFT: [AdCampaignStatus.InReview],
+  AI_GENERATED: [AdCampaignStatus.InReview, AdCampaignStatus.Draft],
+  IN_REVIEW: [AdCampaignStatus.Approved, AdCampaignStatus.Rejected, AdCampaignStatus.Draft],
+  APPROVED: [AdCampaignStatus.Active, AdCampaignStatus.Draft],
+  ACTIVE: [AdCampaignStatus.Paused, AdCampaignStatus.Completed, AdCampaignStatus.Failed],
+  PAUSED: [AdCampaignStatus.Active, AdCampaignStatus.Completed],
+  COMPLETED: [],
+  FAILED: [AdCampaignStatus.Active, AdCampaignStatus.Draft],
+  REJECTED: [AdCampaignStatus.Draft],
 };
 
 export function canTransition<S extends string>(table: Transitions<S>, from: S, to: S): boolean {

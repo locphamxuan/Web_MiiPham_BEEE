@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PaymentMethod } from './status';
+import { AdCallToAction, AdObjective, PaymentMethod } from './status';
 
 // Vietnamese default error messages for every schema.
 z.config(z.locales.vi());
@@ -60,4 +60,81 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(24),
+});
+
+// ───── Ads (Meta) ─────
+const vndAmount = z.number().int().positive();
+
+export const adAccountSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  /** Meta ad account id, digits only (without the `act_` prefix). */
+  externalId: z.string().trim().regex(/^\d{5,25}$/, 'ID tài khoản quảng cáo chỉ gồm chữ số (bỏ tiền tố act_)'),
+  /** Facebook Page the ads run as. */
+  pageId: z.string().trim().regex(/^\d{5,25}$/, 'ID Fanpage chỉ gồm chữ số'),
+  accessToken: z.string().trim().min(10).max(4000),
+  /** Hard cap: total daily budget of all running campaigns on this account (VND). */
+  dailyBudgetCap: vndAmount.max(1_000_000_000),
+});
+export const adAccountUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  dailyBudgetCap: vndAmount.max(1_000_000_000).optional(),
+  isActive: z.boolean().optional(),
+  accessToken: z.string().trim().min(10).max(4000).optional(),
+});
+
+export const adTargetingSchema = z.object({
+  ageMin: z.number().int().min(18).max(65).default(22),
+  ageMax: z.number().int().min(18).max(65).default(55),
+  genders: z.enum(['ALL', 'MALE', 'FEMALE']).default('ALL'),
+  /** Free-text interest hints for the reviewer; Meta Advantage+ audience does the actual matching. */
+  interests: z.array(z.string().trim().min(1).max(80)).max(15).default([]),
+});
+
+const adCreativeFields = {
+  name: z.string().trim().min(3).max(200),
+  objective: z.enum([AdObjective.Awareness, AdObjective.Traffic, AdObjective.Engagement]),
+  primaryText: z.string().trim().min(10).max(2000),
+  headline: z.string().trim().min(3).max(80),
+  description: z.string().trim().max(120).nullish(),
+  callToAction: z.enum([AdCallToAction.ShopNow, AdCallToAction.LearnMore, AdCallToAction.ContactUs, AdCallToAction.GetQuote, AdCallToAction.OrderNow]),
+  imageUrl: z.string().url().nullish(),
+  link: z.string().url(),
+  dailyBudget: vndAmount.max(1_000_000_000),
+  startAt: z.coerce.date(),
+  endAt: z.coerce.date(),
+  targeting: adTargetingSchema,
+};
+
+const adDatesValid = (v: { startAt?: Date; endAt?: Date }) => !v.startAt || !v.endAt || v.endAt > v.startAt;
+const AD_DATE_MSG = { message: 'Ngày kết thúc phải sau ngày bắt đầu', path: ['endAt'] };
+
+export const adCampaignSchema = z
+  .object({ adAccountId: z.string().min(1), productId: z.string().min(1).nullish(), ...adCreativeFields })
+  .refine(adDatesValid, AD_DATE_MSG);
+
+export const adCampaignUpdateSchema = z
+  .object({
+    name: adCreativeFields.name.optional(),
+    objective: adCreativeFields.objective.optional(),
+    primaryText: adCreativeFields.primaryText.optional(),
+    headline: adCreativeFields.headline.optional(),
+    description: adCreativeFields.description,
+    callToAction: adCreativeFields.callToAction.optional(),
+    imageUrl: adCreativeFields.imageUrl,
+    link: adCreativeFields.link.optional(),
+    dailyBudget: adCreativeFields.dailyBudget.optional(),
+    startAt: adCreativeFields.startAt.optional(),
+    endAt: adCreativeFields.endAt.optional(),
+    targeting: adTargetingSchema.optional(),
+  })
+  .refine(adDatesValid, AD_DATE_MSG);
+
+export const adGenerateSchema = z.object({
+  adAccountId: z.string().min(1),
+  productId: z.string().min(1),
+  objective: adCreativeFields.objective.default(AdObjective.Traffic),
+  /** Budget the owner has in mind; the AI may suggest less, never more. */
+  dailyBudget: vndAmount.max(1_000_000_000),
+  durationDays: z.number().int().min(1).max(90).default(7),
+  instructions: z.string().trim().max(1000).optional(),
 });

@@ -23,6 +23,8 @@ export const Permission = {
   MarketingWrite: 'marketing.write',
   MarketingApprove: 'marketing.approve',
   SocialConnect: 'social.connect',
+  AdsManage: 'ads.manage',
+  AdsApprove: 'ads.approve',
   ReportView: 'report.view',
   ReportExport: 'report.export',
   StaffManage: 'staff.manage',
@@ -45,6 +47,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleCode, Permission[]> = {
   ],
   WAREHOUSE: [P.DashboardView, P.CatalogRead, P.InventoryRead, P.InventoryWrite, P.OrderRead, P.OrderFulfill, P.SupplierRead],
   MARKETING: [
-    P.DashboardView, P.CatalogRead, P.CmsWrite, P.MediaWrite, P.MarketingRead, P.MarketingWrite, P.ReportView,
+    P.DashboardView, P.CatalogRead, P.CmsWrite, P.MediaWrite, P.MarketingRead, P.MarketingWrite, P.AdsManage, P.ReportView,
   ],
 };

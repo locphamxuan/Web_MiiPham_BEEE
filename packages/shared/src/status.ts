@@ -43,6 +43,25 @@ export const SocialPostStatus = {
 } as const;
 export type SocialPostStatus = (typeof SocialPostStatus)[keyof typeof SocialPostStatus];
 
+export const AdCampaignStatus = {
+  Draft: 'DRAFT',
+  AiGenerated: 'AI_GENERATED',
+  InReview: 'IN_REVIEW',
+  Approved: 'APPROVED',
+  Active: 'ACTIVE',
+  Paused: 'PAUSED',
+  Completed: 'COMPLETED',
+  Failed: 'FAILED',
+  Rejected: 'REJECTED',
+} as const;
+export type AdCampaignStatus = (typeof AdCampaignStatus)[keyof typeof AdCampaignStatus];
+
+export const AdObjective = { Awareness: 'AWARENESS', Traffic: 'TRAFFIC', Engagement: 'ENGAGEMENT' } as const;
+export type AdObjective = (typeof AdObjective)[keyof typeof AdObjective];
+
+export const AdCallToAction = { ShopNow: 'SHOP_NOW', LearnMore: 'LEARN_MORE', ContactUs: 'CONTACT_US', GetQuote: 'GET_QUOTE', OrderNow: 'ORDER_NOW' } as const;
+export type AdCallToAction = (typeof AdCallToAction)[keyof typeof AdCallToAction];
+
 export const SocialChannel = { Facebook: 'FACEBOOK', Instagram: 'INSTAGRAM', ZaloOa: 'ZALO_OA' } as const;
 export type SocialChannel = (typeof SocialChannel)[keyof typeof SocialChannel];
 

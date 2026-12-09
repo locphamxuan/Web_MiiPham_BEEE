@@ -1,4 +1,4 @@
-import type { OrderStatus, PaymentMethod, PaymentStatus, ProductStatus, QuoteStatus, RfqStatus, SocialPostStatus } from './status';
+import type { AdCallToAction, AdCampaignStatus, AdObjective, OrderStatus, PaymentMethod, PaymentStatus, ProductStatus, QuoteStatus, RfqStatus, SocialPostStatus } from './status';
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   PENDING_CONFIRMATION: 'Chờ xác nhận',
@@ -30,4 +30,28 @@ export const SOCIAL_POST_STATUS_LABEL: Record<SocialPostStatus, string> = {
   PUBLISHED: 'Đã đăng',
   FAILED: 'Lỗi',
   REJECTED: 'Từ chối',
+};
+
+export const AD_CAMPAIGN_STATUS_LABEL: Record<AdCampaignStatus, string> = {
+  DRAFT: 'Nháp',
+  AI_GENERATED: 'AI đã đề xuất',
+  IN_REVIEW: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt – chờ chạy',
+  ACTIVE: 'Đang chạy',
+  PAUSED: 'Tạm dừng',
+  COMPLETED: 'Đã kết thúc',
+  FAILED: 'Lỗi',
+  REJECTED: 'Từ chối',
+};
+export const AD_OBJECTIVE_LABEL: Record<AdObjective, string> = {
+  AWARENESS: 'Tăng nhận diện (tiếp cận)',
+  TRAFFIC: 'Tăng lượt truy cập website',
+  ENGAGEMENT: 'Tăng tương tác',
+};
+export const AD_CTA_LABEL: Record<AdCallToAction, string> = {
+  SHOP_NOW: 'Mua ngay',
+  LEARN_MORE: 'Tìm hiểu thêm',
+  CONTACT_US: 'Liên hệ',
+  GET_QUOTE: 'Nhận báo giá',
+  ORDER_NOW: 'Đặt hàng',
 };
