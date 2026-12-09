@@ -1,0 +1,52 @@
+import { config as loadDotenv } from 'dotenv';
+import path from 'node:path';
+import { z } from 'zod';
+
+loadDotenv({ path: path.resolve(import.meta.dirname, '../../../../.env'), quiet: true });
+loadDotenv({ path: path.resolve(process.cwd(), '../../.env'), quiet: true });
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_PORT: z.coerce.number().default(4000),
+  DATABASE_URL: z.string().url(),
+  CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3001'),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_REFRESH_SECRET: z.string().min(32),
+  JWT_ACCESS_TTL: z.string().default('15m'),
+  JWT_REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'ENCRYPTION_KEY must be 32 bytes base64'),
+  S3_ENDPOINT: z.string().default('http://localhost:8333'),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_BUCKET: z.string().default('b2b-media'),
+  S3_ACCESS_KEY: z.string().default(''),
+  S3_SECRET_KEY: z.string().default(''),
+  S3_PUBLIC_URL: z.string().default('http://localhost:8333/b2b-media'),
+  SMTP_HOST: z.string().default('localhost'),
+  SMTP_PORT: z.coerce.number().default(1025),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().default('B2B Cosmetics <no-reply@example.com>'),
+  WEB_URL: z.string().default('http://localhost:3000'),
+  ADMIN_URL: z.string().default('http://localhost:3001'),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default('claude-opus-5-5'),
+  META_APP_ID: z.string().optional(),
+  META_APP_SECRET: z.string().optional(),
+  META_GRAPH_VERSION: z.string().default('v23.0'),
+  ZALO_APP_ID: z.string().optional(),
+  ZALO_APP_SECRET: z.string().optional(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+let cached: Env | undefined;
+export function env(): Env {
+  if (!cached) {
+    const parsed = envSchema.safeParse(process.env);
+    if (!parsed.success) {
+      throw new Error(`Invalid environment: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`);
+    }
+    cached = parsed.data;
+  }
+  return cached;
+}

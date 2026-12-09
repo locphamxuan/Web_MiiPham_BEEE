@@ -1,0 +1,734 @@
+// Prisma schema – B2B Cosmetics platform
+// Money: unit prices are Int (VND), document totals are BigInt (VND).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  PREPARING
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  COD
+}
+
+enum OrderSource {
+  DIRECT
+  RFQ
+  ADMIN
+}
+
+enum RfqStatus {
+  NEW
+  REVIEWING
+  QUOTED
+  CUSTOMER_CONFIRMED
+  CONVERTED_TO_ORDER
+  REJECTED
+  CLOSED
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum CustomerType {
+  LEAD
+  CUSTOMER
+}
+
+enum InventoryMovementType {
+  RECEIPT
+  ADJUSTMENT
+  RESERVE
+  RELEASE
+  SHIP
+}
+
+enum ActorType {
+  STAFF
+  CUSTOMER
+  SYSTEM
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SocialChannel {
+  FACEBOOK
+  INSTAGRAM
+  ZALO_OA
+}
+
+enum SocialPostStatus {
+  DRAFT
+  AI_GENERATED
+  IN_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  FAILED
+  REJECTED
+}
+
+enum AiGenerationKind {
+  PRODUCT_DESCRIPTION
+  SOCIAL_CAPTION
+}
+
+// ───────────────────────── Auth & users ─────────────────────────
+
+model Role {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  name        String
+  permissions String[]
+  isSystem    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  staff       StaffUser[]
+}
+
+model StaffUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  isActive     Boolean   @default(true)
+  roleId       String
+  role         Role      @relation(fields: [roleId], references: [id])
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  assignedRfqs   Rfq[]          @relation("RfqAssignee")
+  createdQuotes  Quote[]
+  payments       Payment[]
+  socialPosts    SocialPost[]   @relation("SocialPostCreator")
+  approvedPosts  SocialPost[]   @relation("SocialPostApprover")
+  aiGenerations  AiGeneration[]
+  mediaAssets    MediaAsset[]
+  socialAccounts SocialAccount[]
+}
+
+model Customer {
+  id              String       @id @default(cuid())
+  type            CustomerType @default(LEAD)
+  fullName        String
+  phone           String
+  email           String?      @unique
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  companyName     String?
+  taxCode         String?
+  address         String?
+  ward            String?
+  district        String?
+  province        String?
+  source          String?
+  tags            String[]
+  internalNote    String?
+  isActive        Boolean      @default(true)
+  lastLoginAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
+
+  rfqs   Rfq[]
+  orders Order[]
+  tokens CustomerToken[]
+
+  @@index([phone])
+}
+
+model RefreshToken {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  subjectType ActorType
+  subjectId   String
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  userAgent   String?
+  ip          String?
+  createdAt   DateTime  @default(now())
+
+  @@index([subjectType, subjectId])
+}
+
+model CustomerToken {
+  id         String       @id @default(cuid())
+  tokenHash  String       @unique
+  purpose    TokenPurpose
+  customerId String
+  customer   Customer     @relation(fields: [customerId], references: [id])
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime     @default(now())
+}
+
+// ───────────────────────── Catalog ─────────────────────────
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  description String?
+  imageUrl    String?
+  parentId    String?
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryTree")
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+  isFeatured  Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+  products    Product[]
+}
+
+model Brand {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  logoUrl     String?
+  origin      String?
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  products    Product[]
+}
+
+model Product {
+  id               String        @id @default(cuid())
+  name             String
+  slug             String        @unique
+  shortDescription String?
+  description      String?
+  categoryId       String
+  category         Category      @relation(fields: [categoryId], references: [id])
+  brandId          String?
+  brand            Brand?        @relation(fields: [brandId], references: [id])
+  status           ProductStatus @default(DRAFT)
+  origin           String?
+  ingredients      String?
+  usage            String?
+  /// Claims about effects confirmed by the business (BR-12). AI may only use these.
+  confirmedClaims  String[]
+  /// Denormalized lowest base price of active variants (null = contact for price)
+  priceFrom        Int?
+  isFeatured       Boolean       @default(false)
+  seoTitle         String?
+  seoDescription   String?
+  publishedAt      DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+
+  images        ProductImage[]
+  attributes    ProductAttribute[]
+  variants      ProductVariant[]
+  socialPosts   SocialPost[]
+  aiGenerations AiGeneration[]
+
+  @@index([status, categoryId])
+  @@index([brandId])
+  @@index([priceFrom])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String?
+  sortOrder Int     @default(0)
+}
+
+model ProductAttribute {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  value     String
+  sortOrder Int     @default(0)
+}
+
+model ProductVariant {
+  id                String    @id @default(cuid())
+  productId         String
+  product           Product   @relation(fields: [productId], references: [id])
+  sku               String    @unique
+  name              String
+  barcode           String?
+  /// null = "liên hệ báo giá" (RFQ only)
+  basePrice         Int?
+  moq               Int       @default(1)
+  unit              String    @default("cái")
+  weightGram        Int?
+  stockOnHand       Int       @default(0)
+  stockReserved     Int       @default(0)
+  lowStockThreshold Int       @default(10)
+  allowBackorder    Boolean   @default(false)
+  isActive          Boolean   @default(true)
+  sortOrder         Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  priceTiers  PriceTier[]
+  supplyItems SupplyItem[]
+  movements   InventoryMovement[]
+  rfqItems    RfqItem[]
+  quoteItems  QuoteItem[]
+  orderItems  OrderItem[]
+
+  @@index([productId])
+}
+
+model PriceTier {
+  id        String         @id @default(cuid())
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  minQty    Int
+  unitPrice Int
+
+  @@unique([variantId, minQty])
+}
+
+model InventoryMovement {
+  id            String                @id @default(cuid())
+  variantId     String
+  variant       ProductVariant        @relation(fields: [variantId], references: [id])
+  type          InventoryMovementType
+  onHandDelta   Int                   @default(0)
+  reservedDelta Int                   @default(0)
+  reason        String?
+  refType       String?
+  refId         String?
+  staffId       String?
+  createdAt     DateTime              @default(now())
+
+  @@index([variantId, createdAt])
+}
+
+// ───────────────────────── Suppliers ─────────────────────────
+
+model Supplier {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  contactName String?
+  phone       String?
+  email       String?
+  address     String?
+  taxCode     String?
+  note        String?
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+  supplyItems SupplyItem[]
+}
+
+model SupplyItem {
+  id           String         @id @default(cuid())
+  supplierId   String
+  supplier     Supplier       @relation(fields: [supplierId], references: [id])
+  variantId    String
+  variant      ProductVariant @relation(fields: [variantId], references: [id])
+  supplierSku  String?
+  costPrice    Int
+  moq          Int            @default(1)
+  leadTimeDays Int?
+  isPreferred  Boolean        @default(false)
+  note         String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([supplierId, variantId])
+}
+
+// ───────────────────────── RFQ / Quote / Order ─────────────────────────
+
+model Rfq {
+  id           String     @id @default(cuid())
+  code         String     @unique
+  customerId   String?
+  customer     Customer?  @relation(fields: [customerId], references: [id])
+  fullName     String
+  phone        String
+  email        String?
+  companyName  String?
+  taxCode      String?
+  note         String?
+  status       RfqStatus  @default(NEW)
+  assignedToId String?
+  assignedTo   StaffUser? @relation("RfqAssignee", fields: [assignedToId], references: [id])
+  internalNote String?
+  accessToken  String     @unique
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  items  RfqItem[]
+  quotes Quote[]
+  orders Order[]
+
+  @@index([status, createdAt])
+}
+
+model RfqItem {
+  id          String         @id @default(cuid())
+  rfqId       String
+  rfq         Rfq            @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  variantId   String
+  variant     ProductVariant @relation(fields: [variantId], references: [id])
+  productName String
+  variantName String
+  sku         String
+  qty         Int
+  note        String?
+}
+
+model Quote {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  rfqId       String
+  rfq         Rfq         @relation(fields: [rfqId], references: [id])
+  status      QuoteStatus @default(DRAFT)
+  validUntil  DateTime
+  subtotal    BigInt      @default(0)
+  shippingFee BigInt      @default(0)
+  total       BigInt      @default(0)
+  note        String?
+  terms       String?
+  acceptToken String      @unique
+  sentAt      DateTime?
+  respondedAt DateTime?
+  createdById String?
+  createdBy   StaffUser?  @relation(fields: [createdById], references: [id])
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  items  QuoteItem[]
+  orders Order[]
+}
+
+model QuoteItem {
+  id          String         @id @default(cuid())
+  quoteId     String
+  quote       Quote          @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  variantId   String
+  variant     ProductVariant @relation(fields: [variantId], references: [id])
+  productName String
+  variantName String
+  sku         String
+  qty         Int
+  unitPrice   Int
+  lineTotal   BigInt
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  code          String        @unique
+  source        OrderSource   @default(DIRECT)
+  customerId    String?
+  customer      Customer?     @relation(fields: [customerId], references: [id])
+  rfqId         String?
+  rfq           Rfq?          @relation(fields: [rfqId], references: [id])
+  quoteId       String?
+  quote         Quote?        @relation(fields: [quoteId], references: [id])
+  status        OrderStatus   @default(PENDING_CONFIRMATION)
+  paymentStatus PaymentStatus @default(UNPAID)
+  paymentMethod PaymentMethod @default(BANK_TRANSFER)
+  fullName      String
+  phone         String
+  email         String?
+  companyName   String?
+  taxCode       String?
+  address       String
+  ward          String?
+  district      String?
+  province      String
+  note          String?
+  internalNote  String?
+  subtotal      BigInt
+  shippingFee   BigInt        @default(0)
+  discount      BigInt        @default(0)
+  total         BigInt
+  paidAmount    BigInt        @default(0)
+  carrier       String?
+  trackingCode  String?
+  accessToken   String        @unique
+  cancelReason  String?
+  confirmedAt   DateTime?
+  shippedAt     DateTime?
+  completedAt   DateTime?
+  cancelledAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  items    OrderItem[]
+  payments Payment[]
+
+  @@index([status, createdAt])
+  @@index([phone])
+}
+
+model OrderItem {
+  id          String         @id @default(cuid())
+  orderId     String
+  order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId   String
+  variant     ProductVariant @relation(fields: [variantId], references: [id])
+  productName String
+  variantName String
+  sku         String
+  qty         Int
+  unitPrice   Int
+  lineTotal   BigInt
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  orderId      String
+  order        Order         @relation(fields: [orderId], references: [id])
+  amount       BigInt
+  method       PaymentMethod
+  reference    String?
+  note         String?
+  paidAt       DateTime      @default(now())
+  recordedById String?
+  recordedBy   StaffUser?    @relation(fields: [recordedById], references: [id])
+  createdAt    DateTime      @default(now())
+}
+
+model StatusHistory {
+  id         String    @id @default(cuid())
+  entityType String
+  entityId   String
+  fromStatus String?
+  toStatus   String
+  note       String?
+  actorType  ActorType
+  actorId    String?
+  createdAt  DateTime  @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}
+
+model CodeSequence {
+  prefix String
+  day    String
+  value  Int    @default(0)
+
+  @@id([prefix, day])
+}
+
+// ───────────────────────── CMS & media ─────────────────────────
+
+model Banner {
+  id        String    @id @default(cuid())
+  title     String
+  subtitle  String?
+  imageUrl  String
+  linkUrl   String?
+  sortOrder Int       @default(0)
+  isActive  Boolean   @default(true)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Page {
+  id             String        @id @default(cuid())
+  slug           String        @unique
+  title          String
+  content        String
+  status         ContentStatus @default(DRAFT)
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Post {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  excerpt     String?
+  content     String
+  coverUrl    String?
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+}
+
+model MediaAsset {
+  id           String     @id @default(cuid())
+  key          String     @unique
+  url          String
+  mimeType     String
+  size         Int
+  width        Int?
+  height       Int?
+  alt          String?
+  uploadedById String?
+  uploadedBy   StaffUser? @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime   @default(now())
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id            String    @id @default(cuid())
+  actorType     ActorType
+  actorId       String?
+  action        String
+  entityType    String
+  entityId      String?
+  before        Json?
+  after         Json?
+  ip            String?
+  userAgent     String?
+  correlationId String?
+  createdAt     DateTime  @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// ───────────────────────── AI marketing ─────────────────────────
+
+model BrandVoice {
+  id            String   @id @default(cuid())
+  name          String
+  tone          String
+  audience      String
+  language      String   @default("vi")
+  rules         String?
+  bannedPhrases String[]
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model SocialAccount {
+  id              String        @id @default(cuid())
+  channel         SocialChannel
+  externalId      String
+  name            String
+  accessTokenEnc  String
+  refreshTokenEnc String?
+  tokenExpiresAt  DateTime?
+  autoPublish     Boolean       @default(false)
+  isActive        Boolean       @default(true)
+  meta            Json?
+  connectedById   String?
+  connectedBy     StaffUser?    @relation(fields: [connectedById], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  posts           SocialPost[]
+
+  @@unique([channel, externalId])
+}
+
+model SocialPost {
+  id               String           @id @default(cuid())
+  socialAccountId  String
+  socialAccount    SocialAccount    @relation(fields: [socialAccountId], references: [id])
+  productId        String?
+  product          Product?         @relation(fields: [productId], references: [id])
+  status           SocialPostStatus @default(DRAFT)
+  caption          String
+  hashtags         String[]
+  mediaUrls        String[]
+  link             String?
+  scheduledAt      DateTime?
+  publishedAt      DateTime?
+  externalPostId   String?
+  externalUrl      String?
+  error            String?
+  attempts         Int              @default(0)
+  metrics          Json?
+  metricsUpdatedAt DateTime?
+  aiGenerationId   String?
+  aiGeneration     AiGeneration?    @relation(fields: [aiGenerationId], references: [id])
+  createdById      String?
+  createdBy        StaffUser?       @relation("SocialPostCreator", fields: [createdById], references: [id])
+  approvedById     String?
+  approvedBy       StaffUser?       @relation("SocialPostApprover", fields: [approvedById], references: [id])
+  approvedAt       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([status, scheduledAt])
+}
+
+model AiGeneration {
+  id          String           @id @default(cuid())
+  kind        AiGenerationKind
+  provider    String
+  model       String
+  prompt      String
+  input       Json
+  output      String
+  tokensIn    Int?
+  tokensOut   Int?
+  productId   String?
+  product     Product?         @relation(fields: [productId], references: [id])
+  createdById String?
+  createdBy   StaffUser?       @relation(fields: [createdById], references: [id])
+  createdAt   DateTime         @default(now())
+  socialPosts SocialPost[]
+}
