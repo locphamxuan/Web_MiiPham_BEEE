@@ -22,6 +22,7 @@ import { StaffModule } from './modules/staff/staff.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { CmsModule } from './modules/cms/cms.module.js';
 import { SocialModule } from './modules/social/social.module.js';
+import { AdsModule } from './modules/ads/ads.module.js';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { SocialModule } from './modules/social/social.module.js';
     DashboardModule,
     CmsModule,
     SocialModule,
+    AdsModule,
   ],
   controllers: [HealthController],
   providers: [

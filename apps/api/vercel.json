@@ -10,6 +10,7 @@
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
   "crons": [
     { "path": "/api/v1/internal/cron/social-scheduler", "schedule": "0 1 * * *" },
-    { "path": "/api/v1/internal/cron/social-metrics", "schedule": "0 2 * * *" }
+    { "path": "/api/v1/internal/cron/social-metrics", "schedule": "0 2 * * *" },
+    { "path": "/api/v1/internal/cron/ads-sync", "schedule": "0 3 * * *" }
   ]
 }
