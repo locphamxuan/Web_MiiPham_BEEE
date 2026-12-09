@@ -23,7 +23,7 @@ export function configureApp(app: INestApplication) {
     next();
   });
   const expressApp = app.getHttpAdapter().getInstance();
-  expressApp.set('trust proxy', 1);
+  expressApp.set('trust proxy', env().TRUST_PROXY);
 
   if (env().NODE_ENV !== 'production') {
     const config = new DocumentBuilder()

@@ -40,7 +40,8 @@ import { SocialModule } from './modules/social/social.module.js';
       },
     }),
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 300 }], skipIf: () => env().NODE_ENV === 'test' }),
-    ScheduleModule.forRoot(),
+    // Without ScheduleModule the @Cron decorators are inert metadata.
+    ...(env().SCHEDULER_ENABLED ? [ScheduleModule.forRoot()] : []),
     PrismaModule,
     AuditModule,
     NotificationsModule,

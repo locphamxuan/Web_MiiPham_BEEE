@@ -5,6 +5,7 @@ import { AiContentService } from '../ai/ai-content.service.js';
 import { FacebookPublisher, InstagramPublisher, ZaloOaPublisher } from './publishers.js';
 import { SocialService } from './social.service.js';
 import { SocialController } from './social.controller.js';
+import { CronController } from './cron.controller.js';
 
 @Module({
   providers: [
@@ -15,6 +16,6 @@ import { SocialController } from './social.controller.js';
     ZaloOaPublisher,
     SocialService,
   ],
-  controllers: [SocialController],
+  controllers: [SocialController, CronController],
 })
 export class SocialModule {}

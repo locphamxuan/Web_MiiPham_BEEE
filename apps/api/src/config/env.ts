@@ -35,6 +35,18 @@ const envSchema = z.object({
   META_GRAPH_VERSION: z.string().default('v23.0'),
   ZALO_APP_ID: z.string().optional(),
   ZALO_APP_SECRET: z.string().optional(),
+  // Express "trust proxy": hop count, or "true" to use the left-most X-Forwarded-For (needed behind Next.js rewrite proxies).
+  TRUST_PROXY: z
+    .string()
+    .default('1')
+    .transform((v) => (v === 'true' ? true : v === 'false' ? false : Number(v))),
+  // In-process cron (scheduled posts, metrics). Disabled on serverless hosts, where /internal/cron/* is called instead.
+  SCHEDULER_ENABLED: z
+    .enum(['true', 'false'])
+    .default(process.env.VERCEL || process.env.NETLIFY ? 'false' : 'true')
+    .transform((v) => v === 'true'),
+  // Shared secret for /internal/cron/* (Vercel Cron sends "Authorization: Bearer <CRON_SECRET>").
+  CRON_SECRET: z.string().min(16).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
