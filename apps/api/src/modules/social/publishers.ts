@@ -32,7 +32,7 @@ export abstract class SocialPublisher {
 
 const fullText = (i: PublishInput) => [i.caption, i.hashtags.length ? i.hashtags.map((h) => `#${h.replace(/^#/, '')}`).join(' ') : ''].filter(Boolean).join('\n\n');
 
-async function graph(path: string, params: Record<string, string>, method: 'GET' | 'POST' = 'POST') {
+export async function graph(path: string, params: Record<string, string>, method: 'GET' | 'POST' = 'POST') {
   const url = new URL(`https://graph.facebook.com/${env().META_GRAPH_VERSION}/${path}`);
   const body = new URLSearchParams(params);
   const res = await fetch(method === 'GET' ? `${url}?${body}` : url, method === 'POST' ? { method, body } : undefined);
