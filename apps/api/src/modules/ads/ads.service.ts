@@ -58,11 +58,20 @@ export class AdsService {
   ) {}
 
   // ───── Ad accounts ─────
-  listAccounts() {
-    return this.prisma.adAccount.findMany({
-      orderBy: { createdAt: 'asc' },
-      omit: ACCOUNT_OMIT,
-      include: { connectedBy: { select: { fullName: true } }, _count: { select: { campaigns: { where: { status: 'ACTIVE' } } } } },
+  /** Accounts with how much of the daily cap is already committed by running campaigns. */
+  async listAccounts() {
+    const [accounts, running] = await Promise.all([
+      this.prisma.adAccount.findMany({
+        orderBy: { createdAt: 'asc' },
+        omit: ACCOUNT_OMIT,
+        include: { connectedBy: { select: { fullName: true } }, _count: { select: { campaigns: { where: { status: 'ACTIVE', deletedAt: null } } } } },
+      }),
+      this.prisma.adCampaign.groupBy({ by: ['adAccountId'], where: { status: 'ACTIVE', deletedAt: null }, _sum: { dailyBudget: true } }),
+    ]);
+    const used = new Map(running.map((r) => [r.adAccountId, r._sum.dailyBudget ?? 0n]));
+    return accounts.map((a) => {
+      const runningDailyBudget = used.get(a.id) ?? 0n;
+      return { ...a, runningDailyBudget, remainingDailyBudget: a.dailyBudgetCap > runningDailyBudget ? a.dailyBudgetCap - runningDailyBudget : 0n };
     });
   }
 
@@ -133,7 +142,9 @@ export class AdsService {
   async get(id: string) {
     const c = await this.prisma.adCampaign.findFirst({ where: { id, deletedAt: null }, include: { ...CAMPAIGN_INCLUDE, aiGeneration: { select: { id: true, provider: true, model: true, createdAt: true } } } });
     if (!c) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy chiến dịch' });
-    return c;
+    // Status timeline is part of the campaign (like orders/RFQs), so marketing staff see it without audit.view.
+    const history = await this.prisma.statusHistory.findMany({ where: { entityType: 'AdCampaign', entityId: id }, orderBy: { createdAt: 'asc' } });
+    return { ...c, history };
   }
 
   private async activeAccount(id: string) {

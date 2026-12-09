@@ -137,6 +137,13 @@ describe('Ads with human approval', () => {
     const synced = await owner.post(`${API}/campaigns/${c2.id}/sync-metrics`).expect(200);
     expect(synced.body.metrics.spend).toBe(150_000);
 
+    const detail = await marketing.get(`${API}/campaigns/${c.id}`).expect(200);
+    expect(detail.body.history.map((h: { toStatus: string }) => h.toStatus)).toEqual(['AI_GENERATED', 'IN_REVIEW', 'APPROVED', 'ACTIVE', 'PAUSED']);
+    const accounts = await marketing.get(`${API}/accounts`).expect(200);
+    const acc = accounts.body.find((a: { id: string }) => a.id === accountId);
+    expect(acc.runningDailyBudget).toBe(300_000); // only c2 is running now
+    expect(acc.remainingDailyBudget).toBe(200_000);
+
     const audit = await prisma.statusHistory.findMany({ where: { entityType: 'AdCampaign', entityId: c.id }, orderBy: { createdAt: 'asc' } });
     expect(audit.map((h) => h.toStatus)).toEqual(['AI_GENERATED', 'IN_REVIEW', 'APPROVED', 'ACTIVE', 'PAUSED']);
 
