@@ -2,7 +2,9 @@
   "name": "b2b-cosmetics",
   "private": true,
   "packageManager": "pnpm@12.26.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
@@ -13,5 +15,8 @@
     "infra:down": "docker compose -f infra/docker-compose.dev.yml down",
     "db:migrate": "pnpm --filter @b2b/api prisma:migrate",
     "db:seed": "pnpm --filter @b2b/api prisma:seed"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14"
   }
 }
