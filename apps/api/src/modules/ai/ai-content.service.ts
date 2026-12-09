@@ -25,6 +25,27 @@ export const captionSetSchema = z.object({
 });
 export type CaptionSet = z.infer<typeof captionSetSchema>;
 
+export const adProposalSchema = z.object({
+  campaignName: z.string().describe('Tên chiến dịch nội bộ, ngắn gọn'),
+  primaryText: z.string().describe('Nội dung chính của quảng cáo, 40–120 từ'),
+  headline: z.string().describe('Tiêu đề, tối đa 40 ký tự'),
+  description: z.string().describe('Mô tả phụ dưới tiêu đề, tối đa 30 ký tự'),
+  callToAction: z.enum(['SHOP_NOW', 'LEARN_MORE', 'CONTACT_US', 'GET_QUOTE', 'ORDER_NOW']),
+  ageMin: z.number().int().describe('Tuổi nhỏ nhất của nhóm khách mục tiêu, từ 18'),
+  ageMax: z.number().int().describe('Tuổi lớn nhất của nhóm khách mục tiêu, tối đa 65'),
+  genders: z.enum(['ALL', 'MALE', 'FEMALE']),
+  interests: z.array(z.string()).describe('3–8 sở thích/nhóm đối tượng gợi ý, ví dụ "Kinh doanh mỹ phẩm", "Spa"'),
+  suggestedDailyBudget: z.number().int().describe('Ngân sách/ngày đề xuất (VND), không vượt ngân sách tối đa được cho'),
+  rationale: z.string().describe('Giải thích ngắn vì sao chọn nội dung, đối tượng và ngân sách này'),
+});
+export type AdProposal = z.infer<typeof adProposalSchema>;
+
+const AD_OBJECTIVE_GUIDE: Record<'AWARENESS' | 'TRAFFIC' | 'ENGAGEMENT', string> = {
+  AWARENESS: 'Mục tiêu: tiếp cận nhiều chủ shop/đại lý nhất có thể để họ biết đến nguồn hàng.',
+  TRAFFIC: 'Mục tiêu: đưa người xem bấm vào trang sản phẩm trên website để xem giá sỉ và đặt hàng/nhận báo giá.',
+  ENGAGEMENT: 'Mục tiêu: tăng tương tác (bình luận hỏi giá, chia sẻ) với bài quảng cáo.',
+};
+
 const CHANNEL_GUIDE: Record<'FACEBOOK' | 'INSTAGRAM' | 'ZALO_OA', string> = {
   FACEBOOK: 'Facebook Page: 80–200 từ, có thể xuống dòng, emoji vừa phải, có link sản phẩm.',
   INSTAGRAM: 'Instagram: câu mở đầu thu hút, 50–150 từ, emoji vừa phải, link không bấm được nên hướng dẫn "link ở bio".',
@@ -106,7 +127,7 @@ export class AiContentService {
     if (!this.ai.isConfigured()) throw new ServiceUnavailableException({ code: 'AI_NOT_CONFIGURED', message: 'Chưa cấu hình dịch vụ AI' });
   }
 
-  private async run<T>(kind: 'PRODUCT_DESCRIPTION' | 'SOCIAL_CAPTION', productId: string, staffId: string, system: string, prompt: string, schema: z.ZodType<T>, input: object) {
+  private async run<T>(kind: 'PRODUCT_DESCRIPTION' | 'SOCIAL_CAPTION' | 'AD_CAMPAIGN', productId: string, staffId: string, system: string, prompt: string, schema: z.ZodType<T>, input: object) {
     this.assertReady();
     try {
       const result = await this.ai.generateStructured({ system, prompt, schema });
@@ -165,5 +186,35 @@ export class AiContentService {
       ...res,
       variants: res.data.variants.slice(0, opts.count).map((v) => ({ ...v, warnings: this.checkCompliance(`${v.caption} ${v.cta}`, banned) })),
     };
+  }
+
+  /** Ad proposal (copy, audience, budget). Only a suggestion: a person with ads.approve must approve and launch it. */
+  async adProposal(productId: string, staffId: string, opts: { objective: 'AWARENESS' | 'TRAFFIC' | 'ENGAGEMENT'; maxDailyBudget: number; durationDays: number; instructions?: string }) {
+    const ctx = await this.loadContext(productId);
+    if (ctx.product.status !== 'PUBLISHED') {
+      throw new BadRequestException({ code: 'PRODUCT_NOT_PUBLISHED', message: 'Chỉ chạy quảng cáo cho sản phẩm đang được công khai' });
+    }
+    const prompt = [
+      'Đề xuất một mẫu quảng cáo Facebook/Instagram (Meta Ads) cho sản phẩm sau, nhắm tới người mua sỉ (chủ shop, spa, salon, đại lý) tại Việt Nam.',
+      AD_OBJECTIVE_GUIDE[opts.objective],
+      `Ngân sách tối đa doanh nghiệp cho phép: ${formatVnd(opts.maxDailyBudget)}/ngày trong ${opts.durationDays} ngày. Đề xuất ngân sách/ngày KHÔNG vượt mức này; nếu mức nhỏ hơn đủ hiệu quả thì đề xuất nhỏ hơn.`,
+      'Tuân thủ chính sách quảng cáo của Meta: không nhắm theo đặc điểm cá nhân nhạy cảm, không nội dung trước–sau, không cam kết kết quả.',
+      'Dữ liệu sản phẩm:',
+      this.productFacts(ctx),
+      opts.instructions ? `Yêu cầu thêm: ${opts.instructions}` : '',
+    ].join('\n\n');
+    const res = await this.run('AD_CAMPAIGN', productId, staffId, this.systemPrompt(ctx), prompt, adProposalSchema, opts);
+    const d = res.data;
+    // Never trust the model with money or ranges: clamp to what the business allowed.
+    const ageMin = Math.min(Math.max(d.ageMin, 18), 65);
+    const data: AdProposal = {
+      ...d,
+      ageMin,
+      ageMax: Math.min(Math.max(d.ageMax, ageMin), 65),
+      suggestedDailyBudget: Math.min(Math.max(d.suggestedDailyBudget, 1), opts.maxDailyBudget),
+      interests: d.interests.slice(0, 15),
+    };
+    const text = [d.primaryText, d.headline, d.description].join(' ');
+    return { generationId: res.generationId, data, product: ctx.product, warnings: this.checkCompliance(text, ctx.voice?.bannedPhrases ?? []) };
   }
 }
