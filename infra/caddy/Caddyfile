@@ -1,0 +1,21 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$WEB_DOMAIN} {
+	encode zstd gzip
+	# Public product images served from S3 storage: /media/<key> -> bucket b2b-media
+	handle_path /media/* {
+		rewrite * /b2b-media{uri}
+		reverse_proxy storage:8333
+		header Cache-Control "public, max-age=31536000, immutable"
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+{$ADMIN_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy admin:3001
+}

@@ -12,3 +12,7 @@ infra/data/
 backups/
 apps/api/src/generated/
 *.tsbuildinfo
+.vercel/
+infra/.env.prod
+infra/seaweedfs/s3.prod.json
+!.env.prod.example
