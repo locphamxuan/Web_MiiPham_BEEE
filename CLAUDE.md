@@ -1,8 +1,8 @@
-# Project rules – B2B Cosmetics platform
+# Project rules – B2B Cosmetics platform (Backend repo)
 
 ## Git workflow (mandatory)
 
-- **Always create a new branch before any change** – new feature, bug fix, refactor or config. Never commit directly to `main`.
+- **Always create a new branch from `dev` before any change** – new feature, bug fix, refactor or config. Never commit directly to `main` or `dev`; merge via pull request (`feature → dev → main`).
   - Naming: `feat/<short-name>`, `fix/<short-name>`, `chore/<short-name>`, `refactor/<short-name>`, `docs/<short-name>`.
 - **Split commits by context** – one logical change per commit (e.g. schema/migration, backend module, UI, tests, config). Never one giant commit.
 - Commit messages: English, concise, Conventional Commits style (`feat(api): ...`, `fix(web): ...`).
@@ -14,8 +14,8 @@
 
 - Monorepo: pnpm workspaces + Turborepo. Node ≥ 22, TypeScript 6 (TS 7 lacks the compiler API that tsup/Nest/vitest tooling needs).
 - `apps/api` – NestJS 12 (**ESM only**: relative imports need the `.js` suffix), Prisma 7 + PostgreSQL, Vitest (+SWC) tests.
-- `apps/web` – storefront (Next.js), `apps/admin` – admin dashboard (Next.js).
-- `packages/shared` – zod schemas, status enums, state machines, permissions, pricing helpers shared by FE/BE.
+- `packages/shared` – zod schemas, status enums, state machines, permissions, pricing helpers. **The same package is copied in the frontend repo (`Web_MiiPham_FEEE`)** – any change here must be mirrored there in the same release.
+- Frontend (storefront + admin, Next.js) lives in the separate repo `Web_MiiPham_FEEE`; both call this API through a same-origin `/api/v1` rewrite.
 - `infra/` – docker compose (Postgres, SeaweedFS S3 storage, Mailpit).
 
 ## Business rules to preserve

@@ -1,7 +1,14 @@
-# Nền tảng phân phối mỹ phẩm sỉ B2B
+# Web_MiiPham_BEEE – Backend nền tảng phân phối mỹ phẩm sỉ B2B
 
-Website khách hàng (đặt hàng sỉ + yêu cầu báo giá) và Admin Dashboard (sản phẩm, tồn kho, nguồn cung, đơn hàng, RFQ, khách hàng, báo cáo, AI marketing).
+REST API (NestJS + Prisma + PostgreSQL) cho Website khách hàng và Admin Dashboard.
+Frontend nằm ở repo [Web_MiiPham_FEEE](https://github.com/locphamxuan/Web_MiiPham_FEEE).
 Yêu cầu nghiệp vụ: [docs/Requirement_Document_B2B_Cosmetics_v1.0.docx](docs/Requirement_Document_B2B_Cosmetics_v1.0.docx).
+
+## Cấu trúc
+
+- `apps/api` – NestJS 12 (ESM), Prisma 7, Vitest
+- `packages/shared` – schema zod, trạng thái, state machine, phân quyền, tính giá (bản sao giống hệt trong repo FE)
+- `infra/` – docker compose môi trường dev (Postgres, SeaweedFS S3, Mailpit)
 
 ## Yêu cầu
 
@@ -28,6 +35,10 @@ pnpm --filter @b2b/shared test     # unit
 pnpm --filter @b2b/api test        # unit
 pnpm --filter @b2b/api test:e2e    # e2e trên DB b2b_test (tạo sẵn bởi infra/postgres/init.sql)
 ```
+
+## Quy trình nhánh
+
+`main` (bản ổn định) ← `dev` (tích hợp) ← `feat/*`, `fix/*`, `chore/*`… tạo từ `dev`, merge qua Pull Request.
 
 ## AI & mạng xã hội
 
