@@ -50,3 +50,9 @@ Xem [docs/deployment.md](docs/deployment.md): demo trên Vercel + Supabase, ho�
   - `anthropic` – Claude: cấu hình `ANTHROPIC_API_KEY` hoặc đăng nhập `ant auth login`.
   - `gemini` – Google Gemini, có gói miễn phí: lấy key tại https://aistudio.google.com/apikey, đặt `GEMINI_API_KEY` (model mặc định `GEMINI_MODEL=gemini-3.8-flash`). Lưu ý: dữ liệu gửi qua gói miễn phí có thể được Google dùng để cải thiện sản phẩm – chỉ gửi dữ liệu sản phẩm đã công khai (hệ thống không gửi giá nhập, nhà cung cấp hay dữ liệu khách hàng).
 - Đăng bài: Facebook Page, Instagram Business (Graph API) và Zalo OA – cần app được Meta/Zalo cấp quyền. Token kênh được mã hoá AES-256-GCM.
+- Quảng cáo Meta (Facebook/Instagram Ads) có người duyệt – module `apps/api/src/modules/ads`:
+  - AI đề xuất nội dung, đối tượng và ngân sách (không bao giờ vượt mức người dùng cho phép) → người có quyền `ads.approve` duyệt → bấm **Chạy** mới tạo chiến dịch trên Meta và bắt đầu tiêu tiền.
+  - Mỗi tài khoản quảng cáo có **trần ngân sách/ngày**; tổng ngân sách các chiến dịch đang chạy không thể vượt trần (kiểm tra có khoá DB, chống bấm trùng).
+  - Người có `ads.manage` tạo/sửa đề xuất, tạm dừng hoặc **dừng khẩn cấp toàn bộ** tài khoản; chạy lại phải có `ads.approve`. Sửa nội dung sẽ huỷ lượt duyệt cũ.
+  - Mọi thao tác được ghi audit log; số liệu (hiển thị, click, chi tiêu) đồng bộ mỗi giờ, chiến dịch hết hạn tự chuyển "Đã kết thúc".
+  - Cần Meta App có quyền `ads_management` (Marketing API, qua App Review) và token hệ thống của Business Manager có quyền trên tài khoản quảng cáo + Fanpage. Nên thử với tài khoản quảng cáo test/sandbox của Meta trước.

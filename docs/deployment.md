@@ -66,6 +66,7 @@ Kiểm tra: `https://<api>.vercel.app/api/v1/health` trả `{"status":"ok","db":
 
 ### Giới hạn của bản demo
 - **Cron**: gói Vercel Hobby chỉ cho chạy cron 1 lần/ngày → bài đăng hẹn giờ được đăng trễ tối đa 1 ngày (nút "Đăng ngay" vẫn hoạt động tức thì). Gói Pro cho chạy mỗi phút: đổi `schedule` trong `vercel.json` thành `* * * * *`.
+- **Quảng cáo**: cron đồng bộ số liệu quảng cáo cũng chỉ chạy 1 lần/ngày trên gói Hobby (nút "Cập nhật số liệu" trong admin vẫn lấy ngay). Việc chạy/tạm dừng chiến dịch không phụ thuộc cron.
 - **Upload ảnh** tối đa ~4 MB/ảnh (giới hạn body của Vercel Functions).
 - `TRUST_PROXY=true` lấy IP khách từ `X-Forwarded-For` để giới hạn tần suất; header này có thể bị giả mạo, chấp nhận được cho demo. Bản chạy thật trên VPS đặt API sau Caddy nên an toàn hơn.
 - Lần gọi đầu sau một thời gian không dùng sẽ chậm vài giây (cold start).
