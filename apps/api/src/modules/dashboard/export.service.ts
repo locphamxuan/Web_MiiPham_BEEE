@@ -12,6 +12,12 @@ interface Sheet {
 
 const MAX_ROWS = 50_000;
 
+
+function toCell(v: unknown): string {
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v as string | number | boolean | bigint);
+}
 @Injectable()
 export class ExportService {
   constructor(private readonly prisma: PrismaService) {}
@@ -125,10 +131,10 @@ export class ExportService {
   csv(sheet: Sheet): Buffer {
     const esc = (v: unknown) => {
       if (v == null) return '';
-      let s = v instanceof Date ? v.toISOString() : String(v);
+      let s = toCell(v);
       // Neutralise spreadsheet formula injection
       if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
     };
     const lines = [sheet.columns.map((c) => esc(c.header)).join(','), ...sheet.rows.map((r) => sheet.columns.map((c) => esc(r[c.key])).join(','))];
     // BOM so Excel opens UTF-8 Vietnamese correctly

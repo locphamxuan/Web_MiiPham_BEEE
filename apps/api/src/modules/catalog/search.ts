@@ -2,7 +2,8 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 
 /** Accent-insensitive search on product name, SKU and brand (uses trigram indexes). */
 export async function searchProductIds(prisma: PrismaService, q: string, publishedOnly: boolean): Promise<string[]> {
-  const term = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const escaped = q.replace(/[\\%_]/g, (c) => '\\' + c);
+  const term = `%${escaped}%`;
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT DISTINCT p.id FROM "Product" p
     LEFT JOIN "ProductVariant" v ON v."productId" = p.id AND v."deletedAt" IS NULL

@@ -127,6 +127,7 @@ docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d
 ```
 
 ### Sao lưu & khôi phục
+- Lần đầu trên VPS tạo thư mục backup cho user `postgres` (uid 70) mà service `backup` dùng (không chạy bằng root): `sudo install -d -o 70 -g 70 -m 700 backups`.
 - Service `backup` chạy `pg_dump` lúc khởi động và **mỗi ngày 02:00 (giờ VN)** vào thư mục `backups/`, giữ `BACKUP_RETENTION_DAYS` ngày (mặc định 14).
 - Có `BACKUP_PASSPHRASE` thì file được mã hoá AES-256 (`*.dump.enc`). Lưu passphrase ngoài VPS: mất passphrase là mất backup.
 - Sao lưu thủ công: `docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod exec backup sh /scripts/backup.sh`

@@ -306,8 +306,13 @@ export class CatalogAdminService {
   }
 
   private async uniqueSlug(base: string, tx: Tx | PrismaService = this.prisma) {
-    let slug = base || 'san-pham';
-    for (let i = 2; await tx.product.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${base}-${i}`;
+    const root = base || 'san-pham';
+    let slug = root;
+    let suffix = 2;
+    while (await tx.product.findUnique({ where: { slug }, select: { id: true } })) {
+      slug = `${root}-${suffix}`;
+      suffix++;
+    }
     return slug;
   }
 }

@@ -4,7 +4,7 @@ import { AdCallToAction, AdObjective, PaymentMethod } from './status';
 // Vietnamese default error messages for every schema.
 z.config(z.locales.vi());
 
-export const vnPhone = z.string().trim().regex(/^(\+84|0)(3|5|7|8|9)\d{8}$/, 'Số điện thoại không hợp lệ');
+export const vnPhone = z.string().trim().regex(/^(\+84|0)[35789]\d{8}$/, 'Số điện thoại không hợp lệ');
 
 export const contactSchema = z.object({
   fullName: z.string().trim().min(2, 'Vui lòng nhập họ tên').max(120),

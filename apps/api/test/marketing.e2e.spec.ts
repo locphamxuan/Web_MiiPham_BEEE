@@ -78,7 +78,9 @@ describe('AI marketing workflow (AI-01..AI-09, BR-11)', () => {
     // The prompt only carries confirmed claims and never internal cost data
     const prompt = fakeAi.prompts.at(-1)!;
     expect(prompt).toContain('Cấp ẩm cho da');
-    expect(prompt).not.toContain('55'); // cost price 55_555 must not be sent to the AI
+    // Cost price 55_555 must not be sent to the AI in any format (55555, 55.555, 55,555). Match the whole number only:
+    // the sample SKUs end with Date.now(), which may contain "55" by chance.
+    expect(prompt).not.toMatch(/(?<!\d)55[.,\s]?555(?!\d)/);
     expect(prompt).not.toContain('Secret Supplier');
 
     const id = gen.body[0].id;

@@ -4,7 +4,11 @@ declare global {
     toJSON(): number;
   }
 }
-BigInt.prototype.toJSON = function () {
-  return Number(this);
-};
+Object.defineProperty(BigInt.prototype, 'toJSON', {
+  value(this: bigint) {
+    return Number(this);
+  },
+  configurable: true,
+  writable: true,
+});
 export {};
