@@ -53,6 +53,22 @@ const envSchema = z.object({
   CRON_SECRET: z.string().min(16).optional(),
 });
 
+const EXAMPLE_ENCRYPTION_KEY = 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=';
+const PLACEHOLDER = /change-me|generate-with|example/i;
+
+/** Production must not run with the sample secrets from .env.example (anyone could forge tokens or decrypt data). */
+export function productionSecretIssues(e: Env): string[] {
+  if (e.NODE_ENV !== 'production') return [];
+  const issues: string[] = [];
+  for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
+    if (PLACEHOLDER.test(e[key])) issues.push(`${key} is still the sample value`);
+  }
+  if (e.JWT_ACCESS_SECRET === e.JWT_REFRESH_SECRET) issues.push('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ');
+  if (e.ENCRYPTION_KEY === EXAMPLE_ENCRYPTION_KEY) issues.push('ENCRYPTION_KEY is still the sample value');
+  if (e.CRON_SECRET && PLACEHOLDER.test(e.CRON_SECRET)) issues.push('CRON_SECRET is still the sample value');
+  return issues;
+}
+
 export type Env = z.infer<typeof envSchema>;
 
 let cached: Env | undefined;
@@ -62,6 +78,8 @@ export function env(): Env {
     if (!parsed.success) {
       throw new Error(`Invalid environment: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`);
     }
+    const issues = productionSecretIssues(parsed.data);
+    if (issues.length) throw new Error(`Insecure production environment: ${issues.join('; ')}`);
     cached = parsed.data;
   }
   return cached;

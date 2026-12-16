@@ -4,7 +4,7 @@
  */
 import { PrismaPg } from '@prisma/adapter-pg';
 import argon2 from 'argon2';
-import { DEFAULT_ROLE_PERMISSIONS, RoleCode, slugify } from '@b2b/shared';
+import { DEFAULT_ROLE_PERMISSIONS, RoleCode, slugify, staffPasswordSchema } from '@b2b/shared';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { env } from '../src/config/env.js';
 
@@ -32,7 +32,13 @@ async function seedRoles() {
 async function seedOwner() {
   const e = process.env;
   const email = (e.SEED_OWNER_EMAIL ?? 'owner@example.com').toLowerCase();
-  const password = e.SEED_OWNER_PASSWORD ?? 'ChangeMe123!';
+  const sample = 'ChangeMe123!';
+  const password = e.SEED_OWNER_PASSWORD ?? sample;
+  if (env().NODE_ENV === 'production' && password === sample) {
+    throw new Error('Set SEED_OWNER_PASSWORD to a strong, unique password before seeding production');
+  }
+  const check = staffPasswordSchema.safeParse(password);
+  if (!check.success) throw new Error(`SEED_OWNER_PASSWORD: ${check.error.issues.map((i) => i.message).join('; ')}`);
   const role = await prisma.role.findUniqueOrThrow({ where: { code: RoleCode.Owner } });
   await prisma.staffUser.upsert({
     where: { email },
