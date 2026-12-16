@@ -10,7 +10,7 @@ Các cách triển khai:
 
 ## CI/CD
 
-- **CI** – [.github/workflows/ci.yml](../.github/workflows/ci.yml) chạy cho mọi pull request và mỗi lần push vào `dev`/`main`:
+- **CI** – [.github/workflows/ci.yml](../.github/workflows/ci.yml) chạy ở mọi lần push lên bất kỳ nhánh nào (check gắn với commit nên pull request cũng thấy):
   typecheck + unit test + build, e2e test trên PostgreSQL 16 (áp toàn bộ migration, gồm RLS), và build thử Docker image của API.
 - **CD** – Render theo dõi nhánh đã chọn và chỉ deploy khi các check của CI trên commit đó đều qua (`autoDeployTrigger: checksPass`).
   Thay đổi chỉ ở docs/infra không làm build lại API (`buildFilter`).
