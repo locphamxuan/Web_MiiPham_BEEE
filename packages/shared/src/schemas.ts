@@ -42,9 +42,28 @@ export const submitRfqSchema = z.object({
 });
 export type SubmitRfqInput = z.infer<typeof submitRfqSchema>;
 
+/** Customer passwords: at least 8 characters with both letters and digits. */
+export const passwordSchema = z
+  .string()
+  .min(8, 'Mật khẩu tối thiểu 8 ký tự')
+  .max(128)
+  .regex(/[A-Za-zÀ-ỹ]/, 'Mật khẩu phải có ít nhất một chữ cái')
+  .regex(/\d/, 'Mật khẩu phải có ít nhất một chữ số');
+/** Staff passwords protect business data: at least 10 characters with letters and digits. */
+export const staffPasswordSchema = passwordSchema.min(10, 'Mật khẩu nhân viên tối thiểu 10 ký tự');
+
+export const changePasswordSchema = z
+  .object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema })
+  .refine((v) => v.currentPassword !== v.newPassword, { message: 'Mật khẩu mới phải khác mật khẩu hiện tại', path: ['newPassword'] });
+export const staffChangePasswordSchema = z
+  .object({ currentPassword: z.string().min(1).max(128), newPassword: staffPasswordSchema })
+  .refine((v) => v.currentPassword !== v.newPassword, { message: 'Mật khẩu mới phải khác mật khẩu hiện tại', path: ['newPassword'] });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type StaffChangePasswordInput = z.infer<typeof staffChangePasswordSchema>;
+
 export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email('Email không hợp lệ'),
-  password: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự').max(128),
+  password: passwordSchema,
   fullName: z.string().trim().min(2).max(120),
   phone: vnPhone,
   companyName: z.string().trim().max(200).optional(),
