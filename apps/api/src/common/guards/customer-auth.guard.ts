@@ -13,7 +13,7 @@ async function resolveCustomer(jwt: JwtService, prisma: PrismaService, req: any)
     const payload = await jwt.verifyAsync<{ sub: string; typ: string; iat: number }>(token);
     if (payload.typ !== 'customer') return null;
     const c = await prisma.customer.findFirst({ where: { id: payload.sub, isActive: true, deletedAt: null } });
-    if (!c || !c.passwordHash || issuedBeforeRevocation(payload.iat, c.passwordChangedAt)) return null;
+    if (!c?.passwordHash || issuedBeforeRevocation(payload.iat, c.passwordChangedAt)) return null;
     return { id: c.id, email: c.email, fullName: c.fullName };
   } catch {
     return null;

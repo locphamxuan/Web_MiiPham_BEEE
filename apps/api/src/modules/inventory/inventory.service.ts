@@ -32,7 +32,7 @@ export class InventoryService {
 
   /** Row locks in id order – consistent ordering prevents deadlocks between concurrent orders. */
   private async lock(tx: Tx, ids: string[]): Promise<Map<string, LockedVariant>> {
-    const sorted = [...ids].sort();
+    const sorted = [...ids].sort((a, b) => a.localeCompare(b));
     const rows = await tx.$queryRaw<LockedVariant[]>`
       SELECT id, sku, "stockOnHand", "stockReserved", "allowBackorder" FROM "ProductVariant"
       WHERE id IN (${Prisma.join(sorted)}) ORDER BY id FOR UPDATE`;
@@ -52,7 +52,7 @@ export class InventoryService {
     if (shortages.length) {
       throw new ConflictException({
         code: 'OUT_OF_STOCK',
-        message: `Không đủ hàng: ${shortages.map((s) => `${s.sku} (còn ${s.available})`).join(', ')}`,
+        message: `Không đủ hàng: ${shortages.map((s) => s.sku + ' (còn ' + s.available + ')').join(', ')}`,
         shortages,
       });
     }
@@ -96,7 +96,7 @@ export class InventoryService {
     }
   }
 
-  async adjust(variantId: string, type: 'RECEIPT' | 'ADJUSTMENT', delta: number, reason: string) {
+  adjust(variantId: string, type: 'RECEIPT' | 'ADJUSTMENT', delta: number, reason: string) {
     if (type === 'RECEIPT' && delta <= 0) throw new BadRequestException({ code: 'INVALID_QTY', message: 'Số lượng nhập kho phải lớn hơn 0' });
     if (delta === 0) throw new BadRequestException({ code: 'INVALID_QTY', message: 'Số lượng điều chỉnh phải khác 0' });
     return this.prisma.$transaction(async (tx) => {

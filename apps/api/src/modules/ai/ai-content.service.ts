@@ -78,18 +78,21 @@ export class AiContentService {
     const variants = p.variants.map((v) => {
       const price = resolveUnitPrice({ basePrice: v.basePrice, moq: v.moq, tiers: v.priceTiers }, v.moq);
       const tiers = v.priceTiers.sort((a, b) => a.minQty - b.minQty).map((t) => `từ ${t.minQty}: ${formatVnd(t.unitPrice)}`).join(', ');
-      return `- ${v.name} (SKU ${v.sku}): ${price == null ? 'liên hệ báo giá' : `giá sỉ ${formatVnd(price)}/${v.unit}`}, MOQ ${v.moq}${tiers ? `, bậc giá: ${tiers}` : ''}`;
+      const priceText = price == null ? 'liên hệ báo giá' : 'giá sỉ ' + formatVnd(price) + '/' + v.unit;
+      const tierText = tiers ? ', bậc giá: ' + tiers : '';
+      return `- ${v.name} (SKU ${v.sku}): ${priceText}, MOQ ${v.moq}${tierText}`;
     });
+    const brandOrigin = p.brand?.origin ? ` (${p.brand.origin})` : '';
     return [
       `Tên sản phẩm: ${p.name}`,
       `Danh mục: ${p.category.name}`,
-      p.brand ? `Thương hiệu: ${p.brand.name}${p.brand.origin ? ` (${p.brand.origin})` : ''}` : '',
+      p.brand ? `Thương hiệu: ${p.brand.name}${brandOrigin}` : '',
       p.origin ? `Xuất xứ: ${p.origin}` : '',
       p.shortDescription ? `Mô tả ngắn hiện có: ${p.shortDescription}` : '',
       p.description ? `Mô tả hiện có (HTML): ${p.description.slice(0, 4000)}` : '',
       p.ingredients ? `Thành phần: ${p.ingredients.slice(0, 2000)}` : '',
       p.usage ? `Hướng dẫn sử dụng: ${p.usage.slice(0, 2000)}` : '',
-      p.attributes.length ? `Thuộc tính: ${p.attributes.map((a) => `${a.name}: ${a.value}`).join('; ')}` : '',
+      p.attributes.length ? `Thuộc tính: ${p.attributes.map((a) => a.name + ': ' + a.value).join('; ')}` : '',
       `Công dụng ĐÃ ĐƯỢC DOANH NGHIỆP XÁC NHẬN (chỉ được dùng các ý này): ${p.confirmedClaims.length ? p.confirmedClaims.join('; ') : '(chưa có – KHÔNG được nêu công dụng cụ thể)'}`,
       `Phân loại và giá:\n${variants.join('\n')}`,
       `Link sản phẩm: ${env().WEB_URL}/san-pham/${p.slug}`,

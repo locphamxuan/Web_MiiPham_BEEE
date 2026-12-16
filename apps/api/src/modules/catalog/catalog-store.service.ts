@@ -35,6 +35,12 @@ const CARD_INCLUDE = {
 /** BR-01: only published, non-deleted products in active categories are visible. */
 const VISIBLE: Prisma.ProductWhereInput = { status: 'PUBLISHED', deletedAt: null, category: { isActive: true, deletedAt: null } };
 
+
+const SORT_ORDER = {
+  price_asc: { priceFrom: { sort: 'asc', nulls: 'last' } },
+  price_desc: { priceFrom: { sort: 'desc', nulls: 'last' } },
+  name: { name: 'asc' },
+} satisfies Record<string, Prisma.ProductOrderByWithRelationInput>;
 @Injectable()
 export class CatalogStoreService {
   constructor(private readonly prisma: PrismaService) {}
@@ -79,12 +85,7 @@ export class CatalogStoreService {
       and.push({ id: { in: rows.map((r) => r.productId) } });
     }
     const where: Prisma.ProductWhereInput = { AND: and };
-    const orderBy: Prisma.ProductOrderByWithRelationInput[] =
-      q.sort === 'price_asc' ? [{ priceFrom: { sort: 'asc', nulls: 'last' } }]
-      : q.sort === 'price_desc' ? [{ priceFrom: { sort: 'desc', nulls: 'last' } }]
-      : q.sort === 'name' ? [{ name: 'asc' }]
-      : [{ publishedAt: 'desc' }];
-    orderBy.push({ id: 'asc' });
+    const orderBy: Prisma.ProductOrderByWithRelationInput[] = [SORT_ORDER[q.sort as keyof typeof SORT_ORDER] ?? { publishedAt: 'desc' }, { id: 'asc' }];
 
     const [items, total] = await Promise.all([
       this.prisma.product.findMany({ where, orderBy, ...skipTake(q.page, q.pageSize), include: CARD_INCLUDE }),
@@ -134,7 +135,8 @@ export class CatalogStoreService {
     const root = cats.find((c) => c.slug === slug);
     if (!root) return [];
     const ids = [root.id];
-    for (let i = 0; i < ids.length; i++) for (const c of cats) if (c.parentId === ids[i]) ids.push(c.id);
+    // The array grows while iterating: for...of visits the appended children too (breadth-first walk).
+    for (const id of ids) for (const c of cats) if (c.parentId === id) ids.push(c.id);
     return ids;
   }
 }

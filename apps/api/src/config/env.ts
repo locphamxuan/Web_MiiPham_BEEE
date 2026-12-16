@@ -5,6 +5,13 @@ import { z } from 'zod';
 loadDotenv({ path: path.resolve(import.meta.dirname, '../../../../.env'), quiet: true });
 loadDotenv({ path: path.resolve(process.cwd(), '../../.env'), quiet: true });
 
+/** Express "trust proxy": true/false, or a hop count. */
+function parseTrustProxy(v: string): boolean | number {
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  return Number(v);
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().default(4000),
@@ -43,7 +50,7 @@ const envSchema = z.object({
   TRUST_PROXY: z
     .string()
     .default('1')
-    .transform((v) => (v === 'true' ? true : v === 'false' ? false : Number(v))),
+    .transform(parseTrustProxy),
   // In-process cron (scheduled posts, metrics). Disabled on serverless hosts, where /internal/cron/* is called instead.
   SCHEDULER_ENABLED: z
     .enum(['true', 'false'])

@@ -34,7 +34,7 @@ export class TokenService {
   async rotate(subjectType: Subject, refreshToken: string | undefined) {
     if (!refreshToken) throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Vui lòng đăng nhập' });
     const record = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(refreshToken) } });
-    if (!record || record.subjectType !== subjectType) {
+    if (record?.subjectType !== subjectType) {
       throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Vui lòng đăng nhập' });
     }
     if (record.revokedAt) {

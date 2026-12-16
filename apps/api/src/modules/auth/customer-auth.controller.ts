@@ -77,7 +77,7 @@ export class CustomerAuthController {
     const c = await this.prisma.customer.findFirst({ where: { email: body.email, deletedAt: null } });
     assertNotLocked(c);
     const ok = await verifyPassword(c?.passwordHash ?? (await dummyHash()), body.password);
-    if (!c || !c.passwordHash || !ok || !c.isActive) {
+    if (!c?.passwordHash || !ok || !c.isActive) {
       if (c?.passwordHash) await this.prisma.customer.update({ where: { id: c.id }, data: failedLoginUpdate(c) });
       throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không đúng' });
     }
@@ -128,7 +128,7 @@ export class CustomerAuthController {
     if (c?.passwordHash) {
       const token = randomToken();
       await this.prisma.customerToken.create({
-        data: { tokenHash: sha256(token), purpose: 'PASSWORD_RESET', customerId: c.id, expiresAt: new Date(Date.now() + 3600_000) },
+        data: { tokenHash: sha256(token), purpose: 'PASSWORD_RESET', customerId: c.id, expiresAt: new Date(Date.now() + 3_600_000) },
       });
       const link = `${env().WEB_URL}/dat-lai-mat-khau?token=${token}`;
       this.mail.send({

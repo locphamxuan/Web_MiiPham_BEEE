@@ -79,7 +79,7 @@ export class RfqService {
     return { code: rfq.code, accessToken: rfq.accessToken, status: rfq.status };
   }
 
-  async changeStatus(id: string, to: RfqStatus, note?: string) {
+  changeStatus(id: string, to: RfqStatus, note?: string) {
     if (!['REVIEWING', 'REJECTED', 'CLOSED'].includes(to)) {
       throw new BadRequestException({ code: 'INVALID_TRANSITION', message: 'Trạng thái này được cập nhật tự động' });
     }
@@ -106,7 +106,7 @@ export class RfqService {
     }));
   }
 
-  async createQuote(rfqId: string, input: QuoteInput, staffId: string) {
+  createQuote(rfqId: string, input: QuoteInput, staffId: string) {
     return this.prisma.$transaction(async (tx) => {
       const r = await tx.rfq.findUniqueOrThrow({ where: { id: rfqId } });
       if (!['NEW', 'REVIEWING', 'QUOTED'].includes(r.status)) {
@@ -220,7 +220,7 @@ export class RfqService {
   }
 
   /** Admin conversion (customer confirmed by phone/Zalo). Marks the quote accepted on the customer's behalf. */
-  async convertByAdmin(rfqId: string, quoteId: string, shipping: ShippingContact, paymentMethod: 'BANK_TRANSFER' | 'COD', note?: string) {
+  convertByAdmin(rfqId: string, quoteId: string, shipping: ShippingContact, paymentMethod: 'BANK_TRANSFER' | 'COD', note?: string) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Quote" WHERE id = ${quoteId} FOR UPDATE`;
       const q = await tx.quote.findUniqueOrThrow({ where: { id: quoteId }, include: { rfq: true } });

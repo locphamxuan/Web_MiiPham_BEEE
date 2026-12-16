@@ -25,8 +25,8 @@ export class PublishError extends Error {
 export abstract class SocialPublisher {
   abstract publish(input: PublishInput): Promise<PublishResult>;
   /** Returns a metrics snapshot, or null when unsupported. */
-  async metrics(_externalPostId: string, _accessToken: string): Promise<Record<string, number> | null> {
-    return null;
+  metrics(_externalPostId: string, _accessToken: string): Promise<Record<string, number> | null> {
+    return Promise.resolve(null);
   }
 }
 

@@ -10,7 +10,7 @@ import { FacebookPublisher, InstagramPublisher, PublishError, SocialPublisher, Z
 
 type Channel = 'FACEBOOK' | 'INSTAGRAM' | 'ZALO_OA';
 const MAX_ATTEMPTS = 3;
-const EDITABLE: SocialPostStatus[] = ['DRAFT', 'AI_GENERATED', 'IN_REVIEW', 'REJECTED', 'FAILED'];
+const EDITABLE = new Set<SocialPostStatus>(['DRAFT', 'AI_GENERATED', 'IN_REVIEW', 'REJECTED', 'FAILED']);
 
 export const POST_INCLUDE = {
   socialAccount: { select: { id: true, channel: true, name: true, autoPublish: true } },
@@ -132,7 +132,7 @@ export class SocialService {
 
   async update(id: string, input: { caption?: string; hashtags?: string[]; mediaUrls?: string[]; link?: string | null; scheduledAt?: Date | null }) {
     const post = await this.prisma.socialPost.findUniqueOrThrow({ where: { id } });
-    if (!EDITABLE.includes(post.status)) throw new ConflictException({ code: 'POST_LOCKED', message: 'Bài đã duyệt/đã đăng, không thể sửa. Hãy đưa về nháp trước.' });
+    if (!EDITABLE.has(post.status)) throw new ConflictException({ code: 'POST_LOCKED', message: 'Bài đã duyệt/đã đăng, không thể sửa. Hãy đưa về nháp trước.' });
     const updated = await this.prisma.socialPost.update({ where: { id }, data: input, include: POST_INCLUDE });
     await this.audit.log({ action: 'social_post.update', entityType: 'SocialPost', entityId: id, before: { caption: post.caption }, after: input });
     return updated;

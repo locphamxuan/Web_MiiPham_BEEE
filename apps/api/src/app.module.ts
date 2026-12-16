@@ -24,11 +24,13 @@ import { CmsModule } from './modules/cms/cms.module.js';
 import { SocialModule } from './modules/social/social.module.js';
 import { AdsModule } from './modules/ads/ads.module.js';
 
+
+const LOG_LEVEL = { production: 'info', test: 'silent', development: 'debug' } as const;
 @Module({
   imports: [
     LoggerModule.forRoot({
       pinoHttp: {
-        level: env().NODE_ENV === 'production' ? 'info' : env().NODE_ENV === 'test' ? 'silent' : 'debug',
+        level: LOG_LEVEL[env().NODE_ENV],
         genReqId: (req, res) => {
           const id = (req.headers['x-request-id'] as string) || randomUUID();
           res.setHeader('x-request-id', id);
