@@ -1,0 +1,29 @@
+name: b2b-cosmetics-dev
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: b2b
+      POSTGRES_PASSWORD: b2b_dev_password
+      POSTGRES_DB: b2b
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U b2b"]
+      interval: 5s
+      retries: 10
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports: ["8333:8333"]
+    volumes:
+      - storagedata:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"]
+volumes:
+  pgdata:
+  storagedata:
