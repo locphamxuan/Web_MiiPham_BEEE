@@ -1,0 +1,67 @@
+# Render Blueprint for the API (https://render.com/docs/blueprint-spec).
+# Dashboard → New → Blueprint → pick this repo; values marked `sync: false` are asked for once on creation.
+# Database and file storage live on Supabase (see docs/deployment.md, section "Render + Supabase").
+services:
+  - type: web
+    name: b2b-api
+    runtime: docker
+    plan: free
+    region: frankfurt # closest Render region to the Supabase project (eu-west-1, Ireland): keep DB round-trips short
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    # CD: deploy each push to the tracked branch only after the GitHub Actions checks (CI) pass.
+    autoDeployTrigger: checksPass
+    # Frontend-only or docs-only changes do not rebuild the API.
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/shared/**
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - turbo.json
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # The app listens on API_PORT (default 4000); PORT tells Render where to route traffic.
+      - key: PORT
+        value: "4000"
+      # Requests arrive through the Vercel rewrite proxy and Render's load balancer.
+      - key: TRUST_PROXY
+        value: "true"
+      # Random 256-bit base64 values generated once by Render (ENCRYPTION_KEY must decode to 32 bytes).
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      # Supabase "Session pooler" connection string (port 5432; the direct connection is IPv6-only).
+      - key: DATABASE_URL
+        sync: false
+      # Comma-separated frontend origins, e.g. https://<web>.vercel.app,https://<admin>.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      - key: WEB_URL
+        sync: false
+      - key: ADMIN_URL
+        sync: false
+      # Supabase Storage via its S3 protocol
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        value: b2b-media
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_PUBLIC_URL
+        sync: false
+      # AI drafts: gemini has a free tier; switch to anthropic and set ANTHROPIC_API_KEY for Claude.
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false

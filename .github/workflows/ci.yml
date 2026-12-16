@@ -1,0 +1,73 @@
+name: CI
+
+# Every push (any branch) is checked, so a branch is known green before its pull request is merged.
+# Checks attach to the commit SHA: pull requests, branch protection and Render's checksPass all see them.
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Non-secret values that only satisfy the env schema in tests; production secrets live in Render.
+env:
+  NODE_ENV: test
+  DATABASE_URL: postgresql://b2b:b2b_dev_password@localhost:5432/b2b_test?schema=public
+  JWT_ACCESS_SECRET: ci-access-secret-0123456789abcdef0123456789
+  JWT_REFRESH_SECRET: ci-refresh-secret-0123456789abcdef012345678
+  ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  check:
+    name: Typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm turbo run typecheck test build
+
+  e2e:
+    name: E2E tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: b2b
+          POSTGRES_PASSWORD: b2b_dev_password
+          POSTGRES_DB: b2b_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U b2b -d b2b_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @b2b/shared build
+      # Applies all migrations (incl. RLS) to the empty test DB, then runs every *.e2e.spec.ts.
+      - run: pnpm --filter @b2b/api test:e2e
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      # Same Dockerfile Render deploys; catches a broken image before it reaches production.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
