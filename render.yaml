@@ -6,7 +6,7 @@ services:
     name: b2b-api
     runtime: docker
     plan: free
-    region: singapore # same region as the Supabase project keeps DB round-trips short
+    region: frankfurt # closest Render region to the Supabase project (eu-west-1, Ireland): keep DB round-trips short
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
     healthCheckPath: /api/v1/health

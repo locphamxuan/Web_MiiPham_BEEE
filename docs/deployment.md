@@ -36,7 +36,7 @@ Các cách triển khai:
 ## A. Demo: API trên Vercel + Supabase
 
 ### 1. Tạo Supabase project (miễn phí)
-1. https://supabase.com → New project, chọn region Singapore.
+1. https://supabase.com → New project, chọn region (project hiện tại: eu-west-1). Đặt service Render ở region gần nhất (Ireland → Frankfurt, Singapore → Singapore) và sửa `region` trong `render.yaml` cho khớp.
 2. **Database → Connect**: lấy 2 chuỗi kết nối
    - *Direct* hoặc *Session pooler* (port 5432) – dùng để chạy migration/seed từ máy.
    - *Transaction pooler* (port 6543) – dùng cho Vercel (`DATABASE_URL`).
