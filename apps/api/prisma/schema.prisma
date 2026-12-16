@@ -86,6 +86,8 @@ enum ActorType {
 enum TokenPurpose {
   EMAIL_VERIFY
   PASSWORD_RESET
+  /// Registering with an email that already has guest orders: the account is only linked after the email owner confirms
+  ACCOUNT_CLAIM
 }
 
 enum ContentStatus {
@@ -149,18 +151,23 @@ model Role {
 }
 
 model StaffUser {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String
-  fullName     String
-  phone        String?
-  isActive     Boolean   @default(true)
-  roleId       String
-  role         Role      @relation(fields: [roleId], references: [id])
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  deletedAt    DateTime?
+  id                String    @id @default(cuid())
+  email             String    @unique
+  passwordHash      String
+  fullName          String
+  phone             String?
+  isActive          Boolean   @default(true)
+  roleId            String
+  role              Role      @relation(fields: [roleId], references: [id])
+  lastLoginAt       DateTime?
+  /// Brute-force protection: consecutive failed logins and temporary lock
+  failedLoginCount  Int       @default(0)
+  lockedUntil       DateTime?
+  /// Access tokens issued before this instant are rejected (password change/reset, forced logout)
+  passwordChangedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
 
   assignedRfqs   Rfq[]           @relation("RfqAssignee")
   createdQuotes  Quote[]
@@ -176,27 +183,32 @@ model StaffUser {
 }
 
 model Customer {
-  id              String       @id @default(cuid())
-  type            CustomerType @default(LEAD)
-  fullName        String
-  phone           String
-  email           String?      @unique
-  passwordHash    String?
-  emailVerifiedAt DateTime?
-  companyName     String?
-  taxCode         String?
-  address         String?
-  ward            String?
-  district        String?
-  province        String?
-  source          String?
-  tags            String[]
-  internalNote    String?
-  isActive        Boolean      @default(true)
-  lastLoginAt     DateTime?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  deletedAt       DateTime?
+  id                String       @id @default(cuid())
+  type              CustomerType @default(LEAD)
+  fullName          String
+  phone             String
+  email             String?      @unique
+  passwordHash      String?
+  emailVerifiedAt   DateTime?
+  companyName       String?
+  taxCode           String?
+  address           String?
+  ward              String?
+  district          String?
+  province          String?
+  source            String?
+  tags              String[]
+  internalNote      String?
+  isActive          Boolean      @default(true)
+  lastLoginAt       DateTime?
+  /// Brute-force protection: consecutive failed logins and temporary lock
+  failedLoginCount  Int          @default(0)
+  lockedUntil       DateTime?
+  /// Access tokens issued before this instant are rejected (password change/reset, forced logout)
+  passwordChangedAt DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  deletedAt         DateTime?
 
   rfqs   Rfq[]
   orders Order[]
@@ -225,6 +237,8 @@ model CustomerToken {
   purpose    TokenPurpose
   customerId String
   customer   Customer     @relation(fields: [customerId], references: [id])
+  /// ACCOUNT_CLAIM: pending profile + password hash, applied only after the email link is opened
+  payload    Json?
   expiresAt  DateTime
   usedAt     DateTime?
   createdAt  DateTime     @default(now())
@@ -495,44 +509,47 @@ model QuoteItem {
 }
 
 model Order {
-  id            String        @id @default(cuid())
-  code          String        @unique
-  source        OrderSource   @default(DIRECT)
-  customerId    String?
-  customer      Customer?     @relation(fields: [customerId], references: [id])
-  rfqId         String?
-  rfq           Rfq?          @relation(fields: [rfqId], references: [id])
-  quoteId       String?
-  quote         Quote?        @relation(fields: [quoteId], references: [id])
-  status        OrderStatus   @default(PENDING_CONFIRMATION)
-  paymentStatus PaymentStatus @default(UNPAID)
-  paymentMethod PaymentMethod @default(BANK_TRANSFER)
-  fullName      String
-  phone         String
-  email         String?
-  companyName   String?
-  taxCode       String?
-  address       String
-  ward          String?
-  district      String?
-  province      String
-  note          String?
-  internalNote  String?
-  subtotal      BigInt
-  shippingFee   BigInt        @default(0)
-  discount      BigInt        @default(0)
-  total         BigInt
-  paidAmount    BigInt        @default(0)
-  carrier       String?
-  trackingCode  String?
-  accessToken   String        @unique
-  cancelReason  String?
-  confirmedAt   DateTime?
-  shippedAt     DateTime?
-  completedAt   DateTime?
-  cancelledAt   DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  code              String        @unique
+  /// Guest lookup (code + phone) brute-force protection, per order
+  lookupFailures    Int           @default(0)
+  lookupLockedUntil DateTime?
+  source            OrderSource   @default(DIRECT)
+  customerId        String?
+  customer          Customer?     @relation(fields: [customerId], references: [id])
+  rfqId             String?
+  rfq               Rfq?          @relation(fields: [rfqId], references: [id])
+  quoteId           String?
+  quote             Quote?        @relation(fields: [quoteId], references: [id])
+  status            OrderStatus   @default(PENDING_CONFIRMATION)
+  paymentStatus     PaymentStatus @default(UNPAID)
+  paymentMethod     PaymentMethod @default(BANK_TRANSFER)
+  fullName          String
+  phone             String
+  email             String?
+  companyName       String?
+  taxCode           String?
+  address           String
+  ward              String?
+  district          String?
+  province          String
+  note              String?
+  internalNote      String?
+  subtotal          BigInt
+  shippingFee       BigInt        @default(0)
+  discount          BigInt        @default(0)
+  total             BigInt
+  paidAmount        BigInt        @default(0)
+  carrier           String?
+  trackingCode      String?
+  accessToken       String        @unique
+  cancelReason      String?
+  confirmedAt       DateTime?
+  shippedAt         DateTime?
+  completedAt       DateTime?
+  cancelledAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   items    OrderItem[]
   payments Payment[]
