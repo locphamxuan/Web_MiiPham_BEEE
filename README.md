@@ -39,6 +39,7 @@ pnpm --filter @b2b/api test:e2e    # e2e trên DB b2b_test (tạo sẵn bởi in
 ## Triển khai
 
 Xem [docs/deployment.md](docs/deployment.md): demo trên Vercel + Supabase, hoặc chạy thật trên VPS bằng Docker Compose (Caddy HTTPS, backup tự động).
+Các biện pháp bảo mật dữ liệu và checklist trước khi chạy thật: [docs/security.md](docs/security.md).
 
 ## Quy trình nhánh
 

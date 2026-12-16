@@ -29,6 +29,8 @@ pnpm --filter @b2b/api prisma:seed
 ```
 (PowerShell: `$env:DATABASE_URL="..."`.)
 
+Migration bật Row Level Security cho mọi bảng và thu hồi quyền của `anon`/`authenticated`, nên Data API của Supabase (anon key) không đọc được dữ liệu. Kiểm tra lại ở **Advisors → Security**. Chi tiết: [security.md](security.md).
+
 ### 3. Deploy API lên Vercel
 ```bash
 vercel login
@@ -81,7 +83,7 @@ Yêu cầu: VPS Ubuntu 2 vCPU / 4 GB RAM trở lên, Docker + Compose plugin, 2 
 git clone https://github.com/locphamxuan/Web_MiiPham_BEEE.git
 git clone https://github.com/locphamxuan/Web_MiiPham_FEEE.git
 cd Web_MiiPham_BEEE
-cp infra/.env.prod.example infra/.env.prod                         # điền domain, mật khẩu, secret
+cp infra/.env.prod.example infra/.env.prod                         # điền domain, mật khẩu, secret, APP_DB_PASSWORD, BACKUP_PASSPHRASE
 cp infra/seaweedfs/s3.prod.example.json infra/seaweedfs/s3.prod.json  # đổi access/secret key cho khớp .env.prod
 docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
 # Lần đầu: tạo role + tài khoản owner (+ dữ liệu mẫu)
@@ -89,13 +91,21 @@ docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod exec 
   -e SEED_OWNER_EMAIL=owner@congty.vn -e SEED_OWNER_PASSWORD='...' api node_modules/.bin/tsx prisma/seed.ts
 ```
 
-Thành phần: `postgres`, `storage` (SeaweedFS S3), `api` (tự chạy `prisma migrate deploy` khi khởi động), `web`, `admin`, `caddy` (HTTPS Let's Encrypt tự động; ảnh phục vụ tại `https://<web-domain>/media/...`), `backup`.
+Thành phần: `postgres`, `storage` (SeaweedFS S3), `api` (tự chạy `prisma migrate deploy` bằng tài khoản chủ DB, còn khi chạy dùng role quyền tối thiểu `b2b_app`), `web`, `admin`, `caddy` (HTTPS Let's Encrypt tự động; ảnh phục vụ tại `https://<web-domain>/media/...`), `backup`.
 
 Cập nhật phiên bản: `git pull` ở cả 2 repo rồi chạy lại lệnh `up -d --build`.
 
+**Nâng cấp từ bản trước khi có `b2b_app`** (volume Postgres đã có dữ liệu nên script init không tự chạy): thêm `APP_DB_PASSWORD` vào `infra/.env.prod`, rồi
+```bash
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d postgres
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod exec postgres sh /docker-entrypoint-initdb.d/10-app-role.sh
+docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
+```
+
 ### Sao lưu & khôi phục
 - Service `backup` chạy `pg_dump` lúc khởi động và **mỗi ngày 02:00 (giờ VN)** vào thư mục `backups/`, giữ `BACKUP_RETENTION_DAYS` ngày (mặc định 14).
+- Có `BACKUP_PASSPHRASE` thì file được mã hoá AES-256 (`*.dump.enc`). Lưu passphrase ngoài VPS: mất passphrase là mất backup.
 - Sao lưu thủ công: `docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod exec backup sh /scripts/backup.sh`
-- Khôi phục (ghi đè dữ liệu hiện tại, script hỏi xác nhận): `sh infra/scripts/restore.sh backups/b2b-<thời-điểm>.dump`
+- Khôi phục (ghi đè dữ liệu hiện tại, script hỏi xác nhận): `sh infra/scripts/restore.sh backups/b2b-<thời-điểm>.dump.enc` (file `.enc` được giải mã bằng `BACKUP_PASSPHRASE` trong `.env.prod`)
 - Nên chép thư mục `backups/` sang nơi khác (Google Drive, S3…) định kỳ, ví dụ bằng `rclone` trong crontab của VPS.
 - Ảnh sản phẩm nằm trong volume `storagedata`; sao lưu bằng `docker run --rm -v b2b-cosmetics_storagedata:/data -v $PWD/backups:/out alpine tar czf /out/media-$(date +%F).tgz -C /data .`

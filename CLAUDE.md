@@ -26,3 +26,9 @@
 - Soft delete business data (BR-09); audit price, permission, order status and marketing changes (BR-10).
 - AI content is a draft until a person with `marketing.approve` approves it; only `confirmedClaims` may be used (BR-11/12).
 - For PATCH bodies use `toPatch(schema)`, never `schema.partial()` (zod would re-apply defaults and wipe omitted fields).
+
+## Security rules
+
+- Every migration that creates a table must also `ALTER TABLE "<Table>" ENABLE ROW LEVEL SECURITY;` (keeps the Supabase Data API locked out; `test/security.e2e.spec.ts` fails otherwise).
+- The API runs as the least-privilege role `b2b_app` in production: never rely on DDL at runtime, and never update/delete `AuditLog` or `StatusHistory`.
+- Password changes/resets must set `passwordChangedAt` and revoke refresh tokens. See `docs/security.md`.
