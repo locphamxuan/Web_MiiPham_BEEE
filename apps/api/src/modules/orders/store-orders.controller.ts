@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, NotFoundException, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpException, HttpStatus, NotFoundException, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { timingSafeEqual } from 'node:crypto';
@@ -22,6 +22,9 @@ const acceptSchema = z.object({
   paymentMethod: z.enum(['BANK_TRANSFER', 'COD']),
   note: z.string().trim().max(1000).optional(),
 });
+
+const MAX_LOOKUP_FAILURES = 5;
+const LOOKUP_LOCK_MS = 15 * 60_000;
 
 const safeEqual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -134,8 +137,21 @@ export class StoreOrdersController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async lookup(@ZBody(lookupSchema) body: z.infer<typeof lookupSchema>) {
     const o = await this.prisma.order.findUnique({ where: { code: body.code }, include: { items: true } });
+    const notFound = new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy đơn hàng với thông tin đã nhập' });
+    if (!o) throw notFound;
+    // Order codes are sequential, so the phone number is the only secret: cap guesses per order, not just per IP.
+    if (o.lookupLockedUntil && o.lookupLockedUntil > new Date()) {
+      throw new HttpException({ code: 'TOO_MANY_ATTEMPTS', message: 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc liên hệ cửa hàng.' }, HttpStatus.TOO_MANY_REQUESTS);
+    }
     const normalize = (p: string) => p.replace(/^\+84/, '0');
-    if (!o || normalize(o.phone) !== normalize(body.phone)) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy đơn hàng với thông tin đã nhập' });
+    if (!safeEqual(normalize(o.phone), normalize(body.phone))) {
+      const { lookupFailures } = await this.prisma.order.update({ where: { id: o.id }, data: { lookupFailures: { increment: 1 } }, select: { lookupFailures: true } });
+      if (lookupFailures >= MAX_LOOKUP_FAILURES) {
+        await this.prisma.order.update({ where: { id: o.id }, data: { lookupFailures: 0, lookupLockedUntil: new Date(Date.now() + LOOKUP_LOCK_MS) } });
+      }
+      throw notFound;
+    }
+    if (o.lookupFailures > 0) await this.prisma.order.update({ where: { id: o.id }, data: { lookupFailures: 0, lookupLockedUntil: null } });
     return { ...(await this.withPayment(o)), accessToken: o.accessToken };
   }
 
