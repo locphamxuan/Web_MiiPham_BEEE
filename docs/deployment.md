@@ -10,7 +10,7 @@ Các cách triển khai:
 
 ## CI/CD
 
-- **CI** – [.github/workflows/ci.yml](../.github/workflows/ci.yml) chạy cho mọi pull request và mỗi lần push vào `dev`/`main`:
+- **CI** – [.github/workflows/ci.yml](../.github/workflows/ci.yml) chạy ở mọi lần push lên bất kỳ nhánh nào (check gắn với commit nên pull request cũng thấy):
   typecheck + unit test + build, e2e test trên PostgreSQL 16 (áp toàn bộ migration, gồm RLS), và build thử Docker image của API.
 - **CD** – Render theo dõi nhánh đã chọn và chỉ deploy khi các check của CI trên commit đó đều qua (`autoDeployTrigger: checksPass`).
   Thay đổi chỉ ở docs/infra không làm build lại API (`buildFilter`).
@@ -36,7 +36,7 @@ Các cách triển khai:
 ## A. Demo: API trên Vercel + Supabase
 
 ### 1. Tạo Supabase project (miễn phí)
-1. https://supabase.com → New project, chọn region Singapore.
+1. https://supabase.com → New project, chọn region (project hiện tại: eu-west-1). Đặt service Render ở region gần nhất (Ireland → Frankfurt, Singapore → Singapore) và sửa `region` trong `render.yaml` cho khớp.
 2. **Database → Connect**: lấy 2 chuỗi kết nối
    - *Direct* hoặc *Session pooler* (port 5432) – dùng để chạy migration/seed từ máy.
    - *Transaction pooler* (port 6543) – dùng cho Vercel (`DATABASE_URL`).

@@ -1,9 +1,9 @@
 name: CI
 
+# Every push (any branch) is checked, so a branch is known green before its pull request is merged.
+# Checks attach to the commit SHA: pull requests, branch protection and Render's checksPass all see them.
 on:
   push:
-    branches: [main, dev]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - run: pnpm turbo run typecheck test build
 
@@ -50,7 +50,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - run: pnpm --filter @b2b/shared build
       # Applies all migrations (incl. RLS) to the empty test DB, then runs every *.e2e.spec.ts.
@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
       # Same Dockerfile Render deploys; catches a broken image before it reaches production.
       - uses: docker/build-push-action@v6

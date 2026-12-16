@@ -10,3 +10,5 @@ allowBuilds:
   argon2: true
   esbuild: true
   msgpackr-extract: true
+  # postinstall only prints a version notice (pulled in by @google/genai)
+  protobufjs: false
