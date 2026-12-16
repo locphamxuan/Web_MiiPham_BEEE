@@ -10,8 +10,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+      # Password of the least-privilege "b2b_app" role the API runs as (created by postgres/init/10-app-role.sh).
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in infra/.env.prod}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -31,7 +34,9 @@ services:
     env_file: .env.prod
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      # Runtime queries use b2b_app (no DDL, append-only audit log); only `prisma migrate deploy` uses the owner.
+      DATABASE_URL: postgresql://b2b_app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
       S3_ENDPOINT: http://storage:8333
       S3_PUBLIC_URL: https://${WEB_DOMAIN}/media
       WEB_URL: https://${WEB_DOMAIN}
@@ -78,7 +83,7 @@ services:
     depends_on: [web, admin, storage]
 
   backup:
-    image: postgres:16-alpine
+    build: { context: ./backup }
     restart: unless-stopped
     environment:
       PGHOST: postgres
@@ -87,6 +92,8 @@ services:
       PGDATABASE: ${POSTGRES_DB}
       BACKUP_DIR: /backups
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      # Encrypts every dump (AES-256). Keep a copy of the passphrase outside the server or the backups are unreadable.
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
     volumes:
       - ../backups:/backups
       - ./scripts:/scripts:ro
