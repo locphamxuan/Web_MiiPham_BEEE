@@ -1,11 +1,35 @@
 # Triển khai Backend
 
-Hai cách triển khai:
+Các cách triển khai:
 
 | Mục đích | API | Database + ảnh | Frontend |
 |---|---|---|---|
-| **Demo cho khách** (hiện tại) | Vercel (serverless function) | Supabase (Postgres + Storage S3) | Storefront → Vercel, Admin → Netlify (xem repo FE) |
+| **Demo cho khách** (khuyến nghị) | Render (Docker, [render.yaml](../render.yaml)) | Supabase (Postgres + Storage S3) | Storefront + Admin → Vercel (xem repo FE) |
+| Demo (cách khác) | Vercel (serverless function) | Supabase | Vercel |
 | **Chạy thật** (sau này) | VPS + Docker Compose | Postgres + SeaweedFS trên VPS | Cùng VPS, Caddy cấp HTTPS |
+
+## CI/CD
+
+- **CI** – [.github/workflows/ci.yml](../.github/workflows/ci.yml) chạy cho mọi pull request và mỗi lần push vào `dev`/`main`:
+  typecheck + unit test + build, e2e test trên PostgreSQL 16 (áp toàn bộ migration, gồm RLS), và build thử Docker image của API.
+- **CD** – Render theo dõi nhánh đã chọn và chỉ deploy khi các check của CI trên commit đó đều qua (`autoDeployTrigger: checksPass`).
+  Thay đổi chỉ ở docs/infra không làm build lại API (`buildFilter`).
+- Nên bật **Settings → Branches → Branch protection** cho `dev` và `main`: bắt buộc pull request và bắt buộc 3 check `Typecheck, unit tests, build`, `E2E tests (PostgreSQL)`, `Docker image builds`.
+
+---
+
+## Demo: API trên Render + Supabase
+
+1. **Supabase**: làm bước 1–2 của mục A bên dưới (tạo project, bucket `b2b-media`, khoá S3, chạy migration + seed từ máy).
+   Render cần chuỗi **Session pooler** (port 5432) – chuỗi *Direct* chỉ có IPv6.
+2. **Render** → **New → Blueprint** → chọn repo này và nhánh muốn deploy → Render đọc [render.yaml](../render.yaml):
+   - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY` được Render tự sinh (không đổi `ENCRYPTION_KEY` sau này, nếu không token mạng xã hội đã lưu sẽ không giải mã được).
+   - Nhập các biến được hỏi: `DATABASE_URL`, `CORS_ORIGINS`, `WEB_URL`, `ADMIN_URL`, `S3_*` (xem bảng ở mục A), `GEMINI_API_KEY`.
+     Chưa có domain frontend thì tạm điền `http://localhost:3000` rồi sửa sau khi deploy Vercel.
+   - SMTP tuỳ chọn: thêm `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` trong tab **Environment** nếu muốn gửi email thật.
+3. Container tự chạy `prisma migrate deploy` khi khởi động. Kiểm tra `https://<service>.onrender.com/api/v1/health` → `{"status":"ok","db":"up"}`.
+4. Gói Free ngủ sau 15 phút không có request, lần gọi đầu chờ ~1 phút: mở `/api/v1/health` trước khi demo.
+   Lịch đăng bài/đồng bộ quảng cáo chạy trong process nên chỉ chạy khi service đang thức.
 
 ---
 
