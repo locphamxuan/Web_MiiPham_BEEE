@@ -1,0 +1,12 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  "@parcel/watcher": true
+  "@scarf/scarf": false
+  "@prisma/engines": false
+  prisma: false
+  "@swc/core": true
+  argon2: true
+  esbuild: true
+  msgpackr-extract: true
