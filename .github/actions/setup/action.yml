@@ -6,6 +6,8 @@ runs:
     - uses: actions/setup-node@v5
       with:
         node-version: 22
+        # v5 auto-enables a pnpm cache from the packageManager field before pnpm exists; the store is cached below instead.
+        package-manager-cache: false
     - name: Enable pnpm
       shell: bash
       run: |
