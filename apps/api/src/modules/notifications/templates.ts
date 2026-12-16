@@ -19,12 +19,24 @@ export interface BankInfo {
 
 const money = (v: bigint | number) => formatVnd(Number(v));
 
+const CELL = 'padding:6px;border-bottom:1px solid #eee;text-align:right';
+const priceCells = (i: Line) => `<td style="${CELL}">${money(i.unitPrice ?? 0)}</td><td style="${CELL}">${money(i.lineTotal ?? 0)}</td>`;
+
+/** Shipping details for shipped orders, the reason for cancelled ones. */
+function statusExtra(o: { status: OrderStatus; carrier?: string | null; trackingCode?: string | null; cancelReason?: string | null }) {
+  if (o.status === 'SHIPPED' && o.trackingCode) {
+    return `<p>Đơn vị vận chuyển: ${escapeHtml(o.carrier ?? '')} – Mã vận đơn: <b>${escapeHtml(o.trackingCode)}</b></p>`;
+  }
+  if (o.status === 'CANCELLED' && o.cancelReason) return `<p>Lý do: ${escapeHtml(o.cancelReason)}</p>`;
+  return '';
+}
+
 function itemsTable(items: Line[], withPrice: boolean) {
   const rows = items
     .map(
       (i) => `<tr><td style="padding:6px;border-bottom:1px solid #eee">${escapeHtml(i.productName)}<br><small>${escapeHtml(i.variantName)} – ${escapeHtml(i.sku)}</small></td>
 <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${i.qty}</td>
-${withPrice ? `<td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${money(i.unitPrice ?? 0)}</td><td style="padding:6px;border-bottom:1px solid #eee;text-align:right">${money(i.lineTotal ?? 0)}</td>` : ''}</tr>`,
+${withPrice ? priceCells(i) : ''}</tr>`,
     )
     .join('');
   return `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="background:#fce7f3">
@@ -70,10 +82,7 @@ ${o.paymentMethod === 'BANK_TRANSFER' ? paymentBlock(bank, Number(o.total), o.co
     };
   },
   orderStatus(o: { code: string; fullName: string; status: OrderStatus; carrier?: string | null; trackingCode?: string | null; cancelReason?: string | null }, link: string) {
-    const extra =
-      o.status === 'SHIPPED' && o.trackingCode ? `<p>Đơn vị vận chuyển: ${escapeHtml(o.carrier ?? '')} – Mã vận đơn: <b>${escapeHtml(o.trackingCode)}</b></p>`
-      : o.status === 'CANCELLED' && o.cancelReason ? `<p>Lý do: ${escapeHtml(o.cancelReason)}</p>`
-      : '';
+    const extra = statusExtra(o);
     return {
       subject: `Đơn hàng ${o.code}: ${ORDER_STATUS_LABEL[o.status]}`,
       html: layout(`Cập nhật đơn hàng ${o.code}`, `<p>Xin chào ${escapeHtml(o.fullName)}, đơn hàng của bạn đã chuyển sang trạng thái <b>${ORDER_STATUS_LABEL[o.status]}</b>.</p>${extra}<p><a href="${link}">Xem chi tiết đơn hàng</a></p>`),

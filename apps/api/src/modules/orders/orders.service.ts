@@ -182,7 +182,7 @@ export class OrdersService {
   }
 
   /** Manual payment record (bank transfer received / COD collected). */
-  async addPayment(id: string, input: { amount: number; method: 'BANK_TRANSFER' | 'COD'; reference?: string; note?: string; paidAt?: Date }, staffId: string) {
+  addPayment(id: string, input: { amount: number; method: 'BANK_TRANSFER' | 'COD'; reference?: string; note?: string; paidAt?: Date }, staffId: string) {
     return this.prisma.$transaction(async (tx) => {
       const o = await this.lockOrder(tx, id);
       if (o.status === 'CANCELLED') throw new ConflictException({ code: 'ORDER_CANCELLED', message: 'Đơn hàng đã huỷ' });
@@ -201,7 +201,7 @@ export class OrdersService {
     });
   }
 
-  async removePayment(orderId: string, paymentId: string) {
+  removePayment(orderId: string, paymentId: string) {
     return this.prisma.$transaction(async (tx) => {
       const o = await this.lockOrder(tx, orderId);
       const p = await tx.payment.findFirst({ where: { id: paymentId, orderId } });

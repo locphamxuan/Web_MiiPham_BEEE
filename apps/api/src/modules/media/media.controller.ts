@@ -1,8 +1,8 @@
+/// <reference types="multer" />
 import { BadRequestException, Controller, Delete, Get, HttpCode, Param, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import sharp, { type OutputInfo } from 'sharp';
-import type {} from 'multer';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Permission } from '@b2b/shared';
@@ -14,7 +14,7 @@ import { paginate, skipTake } from '../../common/utils/pagination.js';
 import { StorageService } from './storage.service.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
-const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
 
 @ApiTags('admin/media')
 @Controller('admin/media')
@@ -39,7 +39,7 @@ export class MediaController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES } }))
   async upload(@UploadedFile() file: Express.Multer.File | undefined, @CurrentStaff() staff: StaffPrincipal) {
     if (!file) throw new BadRequestException({ code: 'NO_FILE', message: 'Vui lòng chọn ảnh' });
-    if (!ALLOWED.includes(file.mimetype)) throw new BadRequestException({ code: 'INVALID_TYPE', message: 'Chỉ hỗ trợ ảnh JPG, PNG, WEBP, GIF, AVIF' });
+    if (!ALLOWED.has(file.mimetype)) throw new BadRequestException({ code: 'INVALID_TYPE', message: 'Chỉ hỗ trợ ảnh JPG, PNG, WEBP, GIF, AVIF' });
     let output: { data: Buffer; info: OutputInfo };
     try {
       // Re-encoding strips metadata (EXIF/GPS) and neutralises malformed/polyglot files.

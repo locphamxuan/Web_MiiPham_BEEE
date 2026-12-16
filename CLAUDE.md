@@ -10,6 +10,7 @@
 - **Commit and push on your own once the work is verified** – no need to ask first. Author is the repository owner only: no `Co-Authored-By`, no AI/tool attribution.
 - **Verify thoroughly before every commit**: typecheck, unit tests, e2e tests (backend) and build must pass; remove temporary files and dead code.
 - **CI must be green**: reproduce the CI job from a clean checkout (fresh `pnpm install --frozen-lockfile`, no local `.env`/`node_modules`), e.g. in a `node:22` container, because a warm machine hides missing build-script approvals and env leaks. After pushing, check the GitHub Actions run for the pushed commit and fix any failure immediately.
+- **SonarQube (SonarCloud) quality gate must pass** – it is a required check (Render's `checksPass` also waits for it). No new vulnerabilities, bugs or security hotspots; keep code smells out of new code: pin GitHub Actions to a full commit SHA, run containers as a non-root user, prefer `Set#has`, optional chaining, `replaceAll`, no nested ternaries or nested template literals, no `async` without `await`, cognitive complexity ≤ 15. Never edit applied Prisma migrations to silence Sonar (they are excluded in `.sonarcloud.properties`). After pushing, read the gate via `https://sonarcloud.io/api/qualitygates/project_status?projectKey=locphamxuan_<repo>&pullRequest=<n>` and fix any failure.
 - New dependencies with install scripts must be added to `allowBuilds` in `pnpm-workspace.yaml` (pnpm 12 fails the install otherwise).
 
 ## Stack & layout

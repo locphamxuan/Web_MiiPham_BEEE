@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { AD_CAMPAIGN_TRANSITIONS, AdCampaignStatus, canTransition, formatVnd, Permission } from '@b2b/shared';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AiContentService } from '../ai/ai-content.service.js';
@@ -36,7 +37,7 @@ interface CampaignInput {
 const MAX_DURATION_DAYS = 90;
 const DAY_MS = 86_400_000;
 /** Content can only be changed before it runs; any change drops a previous approval. */
-const EDITABLE: AdCampaignStatus[] = ['DRAFT', 'AI_GENERATED', 'IN_REVIEW', 'REJECTED', 'FAILED'];
+const EDITABLE = new Set<AdCampaignStatus>(['DRAFT', 'AI_GENERATED', 'IN_REVIEW', 'REJECTED', 'FAILED']);
 const ACCOUNT_OMIT = { accessTokenEnc: true } as const;
 
 export const CAMPAIGN_INCLUDE = {
@@ -149,7 +150,7 @@ export class AdsService {
 
   private async activeAccount(id: string) {
     const acc = await this.prisma.adAccount.findUnique({ where: { id } });
-    if (!acc || !acc.isActive) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy tài khoản quảng cáo đang hoạt động' });
+    if (!acc?.isActive) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy tài khoản quảng cáo đang hoạt động' });
     return acc;
   }
 
@@ -221,7 +222,7 @@ export class AdsService {
 
   async update(id: string, input: Partial<CampaignInput>) {
     const c = await this.get(id);
-    if (!EDITABLE.includes(c.status)) {
+    if (!EDITABLE.has(c.status)) {
       throw new ConflictException({ code: 'CAMPAIGN_LOCKED', message: 'Chiến dịch đã duyệt/đang chạy, không thể sửa. Hãy đưa về nháp trước.' });
     }
     const startAt = input.startAt ?? c.startAt;
@@ -264,12 +265,9 @@ export class AdsService {
       this.assertUnderCap(c.dailyBudget, c.adAccount.dailyBudgetCap);
       if (c.endAt <= new Date()) throw new BadRequestException({ code: 'INVALID_SCHEDULE', message: 'Chiến dịch đã quá ngày kết thúc, hãy sửa lịch chạy' });
     }
-    const data =
-      to === 'APPROVED'
-        ? { status: to, approvedById: actor.id, approvedAt: new Date() }
-        : to === 'DRAFT'
-          ? { status: to, approvedById: null, approvedAt: null, error: null }
-          : { status: to };
+    let data: Prisma.AdCampaignUpdateInput = { status: to };
+    if (to === 'APPROVED') data = { status: to, approvedBy: { connect: { id: actor.id } }, approvedAt: new Date() };
+    else if (to === 'DRAFT') data = { status: to, approvedBy: { disconnect: true }, approvedAt: null, error: null };
     const updated = await this.prisma.adCampaign.update({ where: { id }, data, include: CAMPAIGN_INCLUDE });
     await this.audit.statusChange('AdCampaign', id, c.status, to, note);
     return updated;
@@ -279,7 +277,7 @@ export class AdsService {
    * Reserve budget and mark the campaign ACTIVE inside one transaction that locks the ad account row,
    * so concurrent launches can never exceed the account's daily cap together.
    */
-  private async reserveBudget(id: string, from: AdCampaignStatus[]) {
+  private reserveBudget(id: string, from: AdCampaignStatus[]) {
     return this.prisma.$transaction(async (tx) => {
       const c = await tx.adCampaign.findFirst({ where: { id, deletedAt: null } });
       if (!c) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy chiến dịch' });

@@ -25,17 +25,27 @@ export type TierValidationError = 'DUPLICATE_MIN_QTY' | 'NON_DECREASING_PRICE' |
 /** BR-04: tiers must not conflict – unique min qty, >= MOQ, strictly decreasing price. */
 export function validatePriceTiers(variant: PriceableVariant): TierValidationError | null {
   const sorted = [...variant.tiers].sort((a, b) => a.minQty - b.minQty);
-  for (let i = 0; i < sorted.length; i++) {
-    const t = sorted[i]!;
-    if (!Number.isInteger(t.minQty) || t.minQty <= 0 || !Number.isInteger(t.unitPrice) || t.unitPrice < 0) return 'INVALID_VALUE';
-    if (t.minQty < variant.moq) return 'TIER_BELOW_MOQ';
-    if (variant.basePrice != null && t.unitPrice >= variant.basePrice) return 'TIER_NOT_CHEAPER_THAN_BASE';
-    if (i > 0) {
-      const prev = sorted[i - 1]!;
-      if (prev.minQty === t.minQty) return 'DUPLICATE_MIN_QTY';
-      if (t.unitPrice >= prev.unitPrice) return 'NON_DECREASING_PRICE';
-    }
+  let prev: PriceTierInput | undefined;
+  for (const t of sorted) {
+    const error = tierError(t, variant) ?? (prev ? orderError(prev, t) : null);
+    if (error) return error;
+    prev = t;
   }
+  return null;
+}
+
+/** Checks one tier on its own against the variant. */
+function tierError(t: PriceTierInput, variant: PriceableVariant): TierValidationError | null {
+  if (!Number.isInteger(t.minQty) || t.minQty <= 0 || !Number.isInteger(t.unitPrice) || t.unitPrice < 0) return 'INVALID_VALUE';
+  if (t.minQty < variant.moq) return 'TIER_BELOW_MOQ';
+  if (variant.basePrice != null && t.unitPrice >= variant.basePrice) return 'TIER_NOT_CHEAPER_THAN_BASE';
+  return null;
+}
+
+/** Checks a tier against the previous (smaller) one. */
+function orderError(prev: PriceTierInput, t: PriceTierInput): TierValidationError | null {
+  if (prev.minQty === t.minQty) return 'DUPLICATE_MIN_QTY';
+  if (t.unitPrice >= prev.unitPrice) return 'NON_DECREASING_PRICE';
   return null;
 }
 
