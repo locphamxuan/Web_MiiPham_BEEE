@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL, PRODUCT_STATUS_LABEL, RFQ_STATUS_LABEL } from '@b2b/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { bigintReplacer } from '../../common/utils/bigint-json.js';
 
 export type ExportKind = 'products' | 'orders' | 'rfqs' | 'customers';
 type Row = Record<string, string | number | Date | null>;
@@ -15,7 +16,7 @@ const MAX_ROWS = 50_000;
 
 function toCell(v: unknown): string {
   if (v instanceof Date) return v.toISOString();
-  if (typeof v === 'object') return JSON.stringify(v);
+  if (typeof v === 'object') return JSON.stringify(v, bigintReplacer);
   return String(v as string | number | boolean | bigint);
 }
 @Injectable()

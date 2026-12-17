@@ -1,4 +1,3 @@
-import './common/utils/bigint-json.js';
 import { INestApplication, ForbiddenException } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
@@ -6,6 +5,7 @@ import helmet from 'helmet';
 import type { NextFunction, Request, Response } from 'express';
 import { Logger } from 'nestjs-pino';
 import { env } from './config/env.js';
+import { bigintReplacer } from './common/utils/bigint-json.js';
 
 export function configureApp(app: INestApplication) {
   const origins = env().CORS_ORIGINS.split(',').map((o) => o.trim());
@@ -24,6 +24,7 @@ export function configureApp(app: INestApplication) {
   });
   const expressApp = app.getHttpAdapter().getInstance();
   expressApp.set('trust proxy', env().TRUST_PROXY);
+  expressApp.set('json replacer', bigintReplacer);
 
   if (env().NODE_ENV !== 'production') {
     const config = new DocumentBuilder()

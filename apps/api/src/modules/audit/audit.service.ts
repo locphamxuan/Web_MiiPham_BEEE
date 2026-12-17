@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService, Tx } from '../../prisma/prisma.service.js';
 import { RequestContext } from '../../common/context/request-context.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { bigintReplacer } from '../../common/utils/bigint-json.js';
 
 export interface AuditEntry {
   action: string;
@@ -12,7 +13,7 @@ export interface AuditEntry {
 }
 
 const toJson = (v: unknown) =>
-  v === undefined ? undefined : (JSON.parse(JSON.stringify(v, (_k, val) => (typeof val === 'bigint' ? Number(val) : val))) as Prisma.InputJsonValue);
+  v === undefined ? undefined : (JSON.parse(JSON.stringify(v, bigintReplacer)) as Prisma.InputJsonValue);
 
 const SENSITIVE = /password|token|secret/i;
 function redact(v: unknown): unknown {
