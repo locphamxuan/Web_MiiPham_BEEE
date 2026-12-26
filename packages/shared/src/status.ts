@@ -67,3 +67,12 @@ export type SocialChannel = (typeof SocialChannel)[keyof typeof SocialChannel];
 
 export const StockStatus = { InStock: 'IN_STOCK', LowStock: 'LOW_STOCK', OutOfStock: 'OUT_OF_STOCK', PreOrder: 'PRE_ORDER' } as const;
 export type StockStatus = (typeof StockStatus)[keyof typeof StockStatus];
+
+export const GoodsReceiptStatus = {
+  Draft: 'DRAFT',
+  Submitted: 'SUBMITTED',
+  ChangesRequested: 'CHANGES_REQUESTED',
+  Approved: 'APPROVED',
+  Rejected: 'REJECTED',
+} as const;
+export type GoodsReceiptStatus = (typeof GoodsReceiptStatus)[keyof typeof GoodsReceiptStatus];

@@ -1,4 +1,4 @@
-import { AdCampaignStatus, OrderStatus, QuoteStatus, RfqStatus, SocialPostStatus, ProductStatus } from './status';
+import { AdCampaignStatus, GoodsReceiptStatus, OrderStatus, QuoteStatus, RfqStatus, SocialPostStatus, ProductStatus } from './status';
 
 type Transitions<S extends string> = Readonly<Record<S, readonly S[]>>;
 
@@ -60,6 +60,15 @@ export const AD_CAMPAIGN_TRANSITIONS: Transitions<AdCampaignStatus> = {
   COMPLETED: [],
   FAILED: [AdCampaignStatus.Active, AdCampaignStatus.Draft],
   REJECTED: [AdCampaignStatus.Draft],
+};
+
+/** Importers submit a batch; a reviewer approves it (goods enter stock), asks for changes or rejects it. */
+export const GOODS_RECEIPT_TRANSITIONS: Transitions<GoodsReceiptStatus> = {
+  DRAFT: [GoodsReceiptStatus.Submitted],
+  SUBMITTED: [GoodsReceiptStatus.Approved, GoodsReceiptStatus.ChangesRequested, GoodsReceiptStatus.Rejected],
+  CHANGES_REQUESTED: [GoodsReceiptStatus.Submitted],
+  APPROVED: [],
+  REJECTED: [],
 };
 
 export function canTransition<S extends string>(table: Transitions<S>, from: S, to: S): boolean {

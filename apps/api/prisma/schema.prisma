@@ -77,6 +77,14 @@ enum InventoryMovementType {
   SHIP
 }
 
+enum GoodsReceiptStatus {
+  DRAFT
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+}
+
 enum ActorType {
   STAFF
   CUSTOMER
@@ -180,6 +188,10 @@ model StaffUser {
   adAccounts     AdAccount[]
   adCampaigns    AdCampaign[]    @relation("AdCampaignCreator")
   approvedAds    AdCampaign[]    @relation("AdCampaignApprover")
+
+  goodsReceipts         GoodsReceipt[]        @relation("GoodsReceiptCreator")
+  reviewedGoodsReceipts GoodsReceipt[]        @relation("GoodsReceiptReviewer")
+  goodsReceiptMessages  GoodsReceiptMessage[]
 }
 
 model Customer {
@@ -363,6 +375,8 @@ model ProductVariant {
   quoteItems  QuoteItem[]
   orderItems  OrderItem[]
 
+  goodsReceiptItems GoodsReceiptItem[]
+
   @@index([productId])
 }
 
@@ -409,6 +423,8 @@ model Supplier {
   updatedAt   DateTime     @updatedAt
   deletedAt   DateTime?
   supplyItems SupplyItem[]
+
+  goodsReceipts GoodsReceipt[]
 }
 
 model SupplyItem {
@@ -427,6 +443,74 @@ model SupplyItem {
   updatedAt    DateTime       @updatedAt
 
   @@unique([supplierId, variantId])
+}
+
+// ───────────────────────── Goods receipts (import batches) ─────────────────────────
+
+/// A batch of goods declared by an importer. Stock only changes when a reviewer approves it.
+model GoodsReceipt {
+  id           String             @id @default(cuid())
+  code         String             @unique
+  status       GoodsReceiptStatus @default(DRAFT)
+  supplierId   String?
+  supplier     Supplier?          @relation(fields: [supplierId], references: [id])
+  /// Supplier invoice / delivery note number
+  referenceNo  String?
+  arrivalDate  DateTime           @db.Date
+  note         String?
+  totalQty     Int                @default(0)
+  totalCost    BigInt             @default(0)
+  createdById  String
+  createdBy    StaffUser          @relation("GoodsReceiptCreator", fields: [createdById], references: [id])
+  reviewedById String?
+  reviewedBy   StaffUser?         @relation("GoodsReceiptReviewer", fields: [reviewedById], references: [id])
+  submittedAt  DateTime?
+  reviewedAt   DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  deletedAt    DateTime?
+
+  items    GoodsReceiptItem[]
+  messages GoodsReceiptMessage[]
+
+  @@index([status, createdAt])
+  @@index([createdById, createdAt])
+}
+
+model GoodsReceiptItem {
+  id              String         @id @default(cuid())
+  receiptId       String
+  receipt         GoodsReceipt   @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  variantId       String
+  variant         ProductVariant @relation(fields: [variantId], references: [id])
+  productName     String
+  variantName     String
+  sku             String
+  lotNumber       String
+  manufactureDate DateTime?      @db.Date
+  expiryDate      DateTime?      @db.Date
+  qty             Int
+  unitCost        Int
+  lineTotal       BigInt
+  note            String?
+  sortOrder       Int            @default(0)
+
+  @@index([receiptId])
+  @@index([variantId, lotNumber])
+}
+
+/// Feedback thread between the importer and reviewers. `status` marks the entry that moved the receipt.
+model GoodsReceiptMessage {
+  id        String              @id @default(cuid())
+  receiptId String
+  receipt   GoodsReceipt        @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    StaffUser           @relation(fields: [authorId], references: [id])
+  status    GoodsReceiptStatus?
+  body      String?
+  createdAt DateTime            @default(now())
+
+  @@index([receiptId, createdAt])
 }
 
 // ───────────────────────── RFQ / Quote / Order ─────────────────────────

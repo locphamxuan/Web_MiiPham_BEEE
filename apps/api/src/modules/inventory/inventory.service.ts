@@ -96,6 +96,17 @@ export class InventoryService {
     }
   }
 
+  /** Goods enter the warehouse from an approved goods receipt. */
+  async receive(tx: Tx, lines: StockLine[], ref: { type: string; id: string }, reason: string) {
+    const merged = merge(lines);
+    const rows = await this.lock(tx, merged.map((l) => l.variantId));
+    for (const l of merged) {
+      if (!rows.has(l.variantId)) throw new NotFoundException({ code: 'VARIANT_NOT_FOUND', message: 'Sản phẩm không tồn tại' });
+      await tx.productVariant.update({ where: { id: l.variantId }, data: { stockOnHand: { increment: l.qty } } });
+      await this.movement(tx, l.variantId, 'RECEIPT', l.qty, 0, ref, reason);
+    }
+  }
+
   adjust(variantId: string, type: 'RECEIPT' | 'ADJUSTMENT', delta: number, reason: string) {
     if (type === 'RECEIPT' && delta <= 0) throw new BadRequestException({ code: 'INVALID_QTY', message: 'Số lượng nhập kho phải lớn hơn 0' });
     if (delta === 0) throw new BadRequestException({ code: 'INVALID_QTY', message: 'Số lượng điều chỉnh phải khác 0' });
