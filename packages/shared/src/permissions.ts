@@ -9,6 +9,10 @@ export const Permission = {
   SupplierWrite: 'supplier.write',
   InventoryRead: 'inventory.read',
   InventoryWrite: 'inventory.write',
+  /** Goods receipts: read/write covers the importer's own receipts; approve reviews everyone's. */
+  ReceiptRead: 'receipt.read',
+  ReceiptWrite: 'receipt.write',
+  ReceiptApprove: 'receipt.approve',
   CustomerRead: 'customer.read',
   CustomerWrite: 'customer.write',
   RfqRead: 'rfq.read',
@@ -35,7 +39,7 @@ export type Permission = (typeof Permission)[keyof typeof Permission];
 
 export const ALL_PERMISSIONS = Object.values(Permission) as Permission[];
 
-export const RoleCode = { Owner: 'OWNER', Sales: 'SALES', Warehouse: 'WAREHOUSE', Marketing: 'MARKETING' } as const;
+export const RoleCode = { Owner: 'OWNER', Sales: 'SALES', Warehouse: 'WAREHOUSE', Marketing: 'MARKETING', Importer: 'IMPORTER' } as const;
 export type RoleCode = (typeof RoleCode)[keyof typeof RoleCode];
 
 const P = Permission;
@@ -49,4 +53,5 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleCode, Permission[]> = {
   MARKETING: [
     P.DashboardView, P.CatalogRead, P.CmsWrite, P.MediaWrite, P.MarketingRead, P.MarketingWrite, P.AdsManage, P.ReportView,
   ],
+  IMPORTER: [P.ReceiptRead, P.ReceiptWrite],
 };

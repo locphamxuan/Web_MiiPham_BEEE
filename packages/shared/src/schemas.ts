@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AdCallToAction, AdObjective, PaymentMethod } from './status';
+import { AdCallToAction, AdObjective, GoodsReceiptStatus, PaymentMethod } from './status';
 
 // Vietnamese default error messages for every schema.
 z.config(z.locales.vi());
@@ -157,3 +157,49 @@ export const adGenerateSchema = z.object({
   durationDays: z.number().int().min(1).max(90).default(7),
   instructions: z.string().trim().max(1000).optional(),
 });
+
+// ───── Goods receipts (import batches) ─────
+/** Calendar day as yyyy-mm-dd (no time zone). */
+const isoDay = z.iso.date('Ngày không hợp lệ');
+
+export const goodsReceiptItemSchema = z
+  .object({
+    variantId: z.string().min(1, 'Chọn sản phẩm'),
+    lotNumber: z.string().trim().min(1, 'Nhập số lô').max(60),
+    manufactureDate: isoDay.nullish(),
+    expiryDate: isoDay.nullish(),
+    qty: z.number({ error: 'Nhập số lượng' }).int('Số lượng phải là số nguyên').positive('Số lượng phải lớn hơn 0').max(1_000_000),
+    /** Purchase price per unit (VND). Internal data, never exposed by store APIs. */
+    unitCost: z.number({ error: 'Nhập giá nhập' }).int('Giá nhập phải là số nguyên').nonnegative('Giá nhập không được âm').max(1_000_000_000),
+    note: z.string().trim().max(300).nullish(),
+  })
+  .refine((v) => !v.manufactureDate || !v.expiryDate || v.expiryDate > v.manufactureDate, { message: 'Hạn dùng phải sau ngày sản xuất', path: ['expiryDate'] });
+
+export const goodsReceiptSchema = z
+  .object({
+    supplierId: z.string().min(1).nullish(),
+    referenceNo: z.string().trim().max(60).nullish(),
+    arrivalDate: isoDay,
+    note: z.string().trim().max(2000).nullish(),
+    items: z.array(goodsReceiptItemSchema).min(1, 'Thêm ít nhất một lô sản phẩm').max(100),
+  })
+  .superRefine((v, ctx) => {
+    const seen = new Set<string>();
+    v.items.forEach((item, i) => {
+      const key = `${item.variantId}|${item.lotNumber.toUpperCase()}`;
+      if (seen.has(key)) ctx.addIssue({ code: 'custom', message: 'Số lô bị trùng cho cùng một sản phẩm', path: ['items', i, 'lotNumber'] });
+      seen.add(key);
+    });
+  });
+export type GoodsReceiptInput = z.infer<typeof goodsReceiptSchema>;
+
+const feedbackText = z.string().trim().max(2000);
+export const goodsReceiptDecisionSchema = z
+  .object({
+    status: z.enum([GoodsReceiptStatus.Approved, GoodsReceiptStatus.ChangesRequested, GoodsReceiptStatus.Rejected]),
+    note: feedbackText.optional(),
+  })
+  .refine((v) => v.status === GoodsReceiptStatus.Approved || (v.note?.length ?? 0) >= 3, { message: 'Vui lòng ghi phản hồi (tối thiểu 3 ký tự)', path: ['note'] });
+export type GoodsReceiptDecision = z.infer<typeof goodsReceiptDecisionSchema>;
+
+export const goodsReceiptMessageSchema = z.object({ body: feedbackText.min(1, 'Nhập nội dung phản hồi') });
