@@ -14,6 +14,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
+import { GoodsReceiptsModule } from './modules/goods-receipts/goods-receipts.module.js';
 import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
@@ -51,6 +52,7 @@ const LOG_LEVEL = { production: 'info', test: 'silent', development: 'debug' } a
     AuthModule,
     InventoryModule,
     CatalogModule,
+    GoodsReceiptsModule,
     SuppliersModule,
     MediaModule,
     SettingsModule,

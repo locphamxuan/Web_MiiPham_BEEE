@@ -15,6 +15,7 @@ const ROLE_NAMES: Record<RoleCode, string> = {
   SALES: 'Kinh doanh',
   WAREHOUSE: 'Kho vận',
   MARKETING: 'Marketing',
+  IMPORTER: 'Nhập hàng',
 };
 
 const img = (text: string) => `https://placehold.co/800x800/fce7f3/db2777/png?text=${encodeURIComponent(text)}`;

@@ -1,4 +1,4 @@
-import type { AdCallToAction, AdCampaignStatus, AdObjective, OrderStatus, PaymentMethod, PaymentStatus, ProductStatus, QuoteStatus, RfqStatus, SocialPostStatus } from './status';
+import type { AdCallToAction, AdCampaignStatus, AdObjective, GoodsReceiptStatus, OrderStatus, PaymentMethod, PaymentStatus, ProductStatus, QuoteStatus, RfqStatus, SocialPostStatus } from './status';
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   PENDING_CONFIRMATION: 'Chờ xác nhận',
@@ -54,4 +54,11 @@ export const AD_CTA_LABEL: Record<AdCallToAction, string> = {
   CONTACT_US: 'Liên hệ',
   GET_QUOTE: 'Nhận báo giá',
   ORDER_NOW: 'Đặt hàng',
+};
+export const GOODS_RECEIPT_STATUS_LABEL: Record<GoodsReceiptStatus, string> = {
+  DRAFT: 'Nháp',
+  SUBMITTED: 'Chờ duyệt',
+  CHANGES_REQUESTED: 'Cần chỉnh sửa',
+  APPROVED: 'Đã duyệt – đã nhập kho',
+  REJECTED: 'Từ chối',
 };
