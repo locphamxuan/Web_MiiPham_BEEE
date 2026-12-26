@@ -4,7 +4,7 @@ import { Tx } from '../../prisma/prisma.service.js';
 /** Generates human readable codes like ORD-261209-0001 (Vietnam date). */
 @Injectable()
 export class CodeService {
-  async next(tx: Tx, prefix: 'ORD' | 'RFQ' | 'QUO'): Promise<string> {
+  async next(tx: Tx, prefix: 'ORD' | 'RFQ' | 'QUO' | 'IMP'): Promise<string> {
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: '2-digit', month: '2-digit', day: '2-digit' })
       .format(new Date())
       .replaceAll('-', '');
