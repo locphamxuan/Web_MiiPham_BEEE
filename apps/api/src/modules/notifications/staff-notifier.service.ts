@@ -15,7 +15,7 @@ export class StaffNotifier {
     private readonly telegram: TelegramService,
   ) {}
 
-  private orderUrl = (o: { id: string }) => `${env().ADMIN_URL}/don-hang/${o.id}`;
+  private readonly orderUrl = (o: { id: string }) => `${env().ADMIN_URL}/don-hang/${o.id}`;
 
   async orderPlaced(o: NotifiedOrder) {
     const bank = await this.settings.bankAccount();

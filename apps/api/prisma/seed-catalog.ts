@@ -95,7 +95,7 @@ async function seedCategories(prisma: PrismaClient, webUrl: string, reorganize: 
 
 /** Old categories outside the new tree: hidden when nothing is left in them, otherwise moved under "Mỹ phẩm". */
 async function tidyOldCategories(prisma: PrismaClient) {
-  const kept = new Set(CATEGORIES.flatMap((c) => c.children).map(slugify));
+  const kept = new Set(CATEGORIES.flatMap((c) => c.children).map((name) => slugify(name)));
   const cosmetics = await prisma.category.findUniqueOrThrow({ where: { slug: slugify(COSMETICS) } });
   const old = await prisma.category.findMany({
     where: { slug: { in: OLD_CATEGORY_SLUGS.filter((s) => !kept.has(s)) } },
