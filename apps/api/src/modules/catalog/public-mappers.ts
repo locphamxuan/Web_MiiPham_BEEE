@@ -11,7 +11,6 @@ interface VariantRow {
   name: string;
   unit: string;
   basePrice: number | null;
-  moq: number;
   stockOnHand: number;
   stockReserved: number;
   lowStockThreshold: number;
@@ -27,7 +26,6 @@ export function publicVariant(v: VariantRow) {
     name: v.name,
     unit: v.unit,
     basePrice: v.basePrice,
-    moq: v.moq,
     priceTiers: (v.priceTiers ?? []).map((t) => ({ minQty: t.minQty, unitPrice: t.unitPrice })),
     stockStatus: stockStatus(v),
   };
@@ -61,7 +59,6 @@ export function publicProductCard(p: ProductCardRow) {
     brand: p.brand ? { name: p.brand.name, slug: p.brand.slug } : null,
     category: { name: p.category.name, slug: p.category.slug },
     priceFrom: p.priceFrom,
-    minMoq: variants.length ? Math.min(...variants.map((v) => v.moq)) : null,
     variantCount: variants.length,
     stockStatus: bestStatus(variants),
     isFeatured: p.isFeatured,
@@ -79,6 +76,13 @@ interface ProductDetailRow extends ProductCardRow {
   brand: { name: string; slug: string; origin: string | null } | null;
   category: { name: string; slug: string; parent?: { name: string; slug: string } | null };
   attributes: { name: string; value: string }[];
+}
+
+/** An attribute may have one row per value (so each can be filtered); customers see one line per name. */
+function publicAttributes(rows: { name: string; value: string }[]) {
+  const byName = new Map<string, string[]>();
+  for (const { name, value } of rows) byName.set(name, [...(byName.get(name) ?? []), value]);
+  return [...byName].map(([name, list]) => ({ name, value: list.join(', ') }));
 }
 
 export function publicProductDetail(p: ProductDetailRow) {
@@ -99,7 +103,7 @@ export function publicProductDetail(p: ProductDetailRow) {
       parent: p.category.parent ? { name: p.category.parent.name, slug: p.category.parent.slug } : null,
     },
     images: p.images.map((i) => ({ url: i.url, alt: i.alt ?? p.name })),
-    attributes: p.attributes.map((a) => ({ name: a.name, value: a.value })),
+    attributes: publicAttributes(p.attributes),
     variants: p.variants.filter((v) => v.isActive).map(publicVariant),
   };
 }

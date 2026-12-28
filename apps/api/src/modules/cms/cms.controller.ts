@@ -29,12 +29,14 @@ const pageSchema = z.object({
   seoTitle: z.string().trim().max(200).nullish(),
   seoDescription: z.string().trim().max(400).nullish(),
 });
+const postTopic = z.enum(['COSMETICS', 'SUPPLEMENTS', 'GINSENG']);
 const postSchema = z.object({
   slug: slug.optional(),
   title: z.string().trim().min(1).max(200),
   excerpt: z.string().trim().max(500).nullish(),
   content: z.string().max(200_000),
   coverUrl: z.string().url().max(1000).nullish(),
+  topic: postTopic.nullish(),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
 });
 
@@ -154,6 +156,7 @@ export class CmsAdminController {
   }
 }
 
+const storePostQuery = z.object({ page: z.coerce.number().int().min(1).default(1), topic: postTopic.optional() });
 const CACHE = 'public, max-age=60, stale-while-revalidate=300';
 
 @ApiTags('store/cms')
@@ -182,10 +185,10 @@ export class CmsStoreController {
 
   @Get('posts')
   @Header('Cache-Control', CACHE)
-  async posts(@ZQuery(z.object({ page: z.coerce.number().int().min(1).default(1) })) q: { page: number }) {
-    const where = { status: 'PUBLISHED' as const, deletedAt: null };
+  async posts(@ZQuery(storePostQuery) q: z.infer<typeof storePostQuery>) {
+    const where = { status: 'PUBLISHED' as const, deletedAt: null, topic: q.topic };
     const [items, total] = await Promise.all([
-      this.prisma.post.findMany({ where, orderBy: { publishedAt: 'desc' }, ...skipTake(q.page, 12), select: { slug: true, title: true, excerpt: true, coverUrl: true, publishedAt: true } }),
+      this.prisma.post.findMany({ where, orderBy: { publishedAt: 'desc' }, ...skipTake(q.page, 12), select: { slug: true, title: true, excerpt: true, coverUrl: true, topic: true, publishedAt: true } }),
       this.prisma.post.count({ where }),
     ]);
     return paginate(items, total, q.page, 12);
@@ -194,7 +197,7 @@ export class CmsStoreController {
   @Get('posts/:slug')
   @Header('Cache-Control', CACHE)
   async post(@Param('slug') slug: string) {
-    const p = await this.prisma.post.findFirst({ where: { slug, status: 'PUBLISHED', deletedAt: null }, select: { slug: true, title: true, excerpt: true, content: true, coverUrl: true, publishedAt: true, updatedAt: true } });
+    const p = await this.prisma.post.findFirst({ where: { slug, status: 'PUBLISHED', deletedAt: null }, select: { slug: true, title: true, excerpt: true, content: true, coverUrl: true, topic: true, publishedAt: true, updatedAt: true } });
     if (!p) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy bài viết' });
     return p;
   }

@@ -41,8 +41,8 @@ describe('Admin product CRUD', () => {
         images: [{ url: 'https://example.com/crud.png', alt: 'Kem' }],
         attributes: [{ name: 'Dung tích', value: '50ml' }],
         variants: [
-          { sku: sku('50'), name: '50ml', basePrice: 200_000, moq: 6, priceTiers: [{ minQty: 24, unitPrice: 180_000 }] },
-          { sku: sku('100'), name: '100ml', basePrice: 350_000, moq: 6 },
+          { sku: sku('50'), name: '50ml', basePrice: 200_000, priceTiers: [{ minQty: 24, unitPrice: 180_000 }] },
+          { sku: sku('100'), name: '100ml', basePrice: 350_000 },
         ],
       })
       .expect(201);
@@ -111,12 +111,12 @@ describe('Admin product CRUD', () => {
   });
 
   it('adds, edits and removes variants, keeping priceFrom in sync', async () => {
-    const added = await owner.post(`${API}/admin/products/${id}/variants`).send({ sku: sku('10'), name: '10ml', basePrice: 90_000, moq: 12 }).expect(201);
+    const added = await owner.post(`${API}/admin/products/${id}/variants`).send({ sku: sku('10'), name: '10ml', basePrice: 90_000, unit: 'chai' }).expect(201);
     const priceFrom = async () => (await prisma.product.findUniqueOrThrow({ where: { id } })).priceFrom;
     expect(await priceFrom()).toBe(90_000);
 
     const edited = await owner.patch(`${API}/admin/variants/${added.body.id}`).send({ name: '10ml mini', basePrice: 95_000 }).expect(200);
-    expect(edited.body).toMatchObject({ name: '10ml mini', basePrice: 95_000, moq: 12, sku: sku('10') });
+    expect(edited.body).toMatchObject({ name: '10ml mini', basePrice: 95_000, unit: 'chai', sku: sku('10') });
     expect(await priceFrom()).toBe(95_000);
 
     await owner.delete(`${API}/admin/variants/${added.body.id}`).expect(204);
