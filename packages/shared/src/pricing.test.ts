@@ -3,10 +3,11 @@ import { resolveUnitPrice, validatePriceTiers } from './pricing';
 import { slugify } from './slug';
 import { canTransition, ORDER_TRANSITIONS } from './state-machine';
 
-const v = { basePrice: 100_000, moq: 10, tiers: [{ minQty: 50, unitPrice: 90_000 }, { minQty: 100, unitPrice: 80_000 }] };
+const v = { basePrice: 100_000, tiers: [{ minQty: 50, unitPrice: 90_000 }, { minQty: 100, unitPrice: 80_000 }] };
 
 describe('resolveUnitPrice', () => {
-  it('uses base price below first tier', () => expect(resolveUnitPrice(v, 10)).toBe(100_000));
+  it('sells a single unit at the retail price', () => expect(resolveUnitPrice(v, 1)).toBe(100_000));
+  it('uses base price below first tier', () => expect(resolveUnitPrice(v, 49)).toBe(100_000));
   it('uses tier at boundary', () => expect(resolveUnitPrice(v, 50)).toBe(90_000));
   it('uses highest matching tier', () => expect(resolveUnitPrice(v, 500)).toBe(80_000));
   it('returns null for contact-price', () => expect(resolveUnitPrice({ ...v, basePrice: null }, 50)).toBeNull());
@@ -18,7 +19,6 @@ describe('validatePriceTiers', () => {
     expect(validatePriceTiers({ ...v, tiers: [{ minQty: 50, unitPrice: 90_000 }, { minQty: 50, unitPrice: 85_000 }] })).toBe('DUPLICATE_MIN_QTY'));
   it('rejects non-decreasing price', () =>
     expect(validatePriceTiers({ ...v, tiers: [{ minQty: 50, unitPrice: 80_000 }, { minQty: 100, unitPrice: 85_000 }] })).toBe('NON_DECREASING_PRICE'));
-  it('rejects tier below MOQ', () => expect(validatePriceTiers({ ...v, tiers: [{ minQty: 5, unitPrice: 90_000 }] })).toBe('TIER_BELOW_MOQ'));
   it('rejects tier not cheaper than base', () =>
     expect(validatePriceTiers({ ...v, tiers: [{ minQty: 50, unitPrice: 100_000 }] })).toBe('TIER_NOT_CHEAPER_THAN_BASE'));
 });

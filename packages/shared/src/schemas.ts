@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AdCallToAction, AdObjective, GoodsReceiptStatus, PaymentMethod } from './status';
+import { AdCallToAction, AdObjective, GoodsReceiptStatus, PaymentMethod, PurchaseType } from './status';
 
 // Vietnamese default error messages for every schema.
 z.config(z.locales.vi());
@@ -29,6 +29,7 @@ export const shippingAddressSchema = z.object({
 export const placeOrderSchema = z.object({
   contact: contactSchema,
   shipping: shippingAddressSchema,
+  purchaseType: z.enum([PurchaseType.Retail, PurchaseType.Wholesale]).default(PurchaseType.Retail),
   paymentMethod: z.enum([PaymentMethod.BankTransfer, PaymentMethod.Cod]),
   note: z.string().trim().max(1000).optional(),
   items: z.array(cartLineSchema).min(1, 'Giỏ hàng trống').max(200),

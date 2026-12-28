@@ -4,8 +4,8 @@ export interface PriceTierInput {
 }
 
 export interface PriceableVariant {
+  /** Retail price of a single unit; null = "contact us". */
   basePrice: number | null;
-  moq: number;
   tiers: PriceTierInput[];
 }
 
@@ -20,9 +20,9 @@ export function resolveUnitPrice(variant: PriceableVariant, qty: number): number
   return price;
 }
 
-export type TierValidationError = 'DUPLICATE_MIN_QTY' | 'NON_DECREASING_PRICE' | 'TIER_BELOW_MOQ' | 'INVALID_VALUE' | 'TIER_NOT_CHEAPER_THAN_BASE';
+export type TierValidationError = 'DUPLICATE_MIN_QTY' | 'NON_DECREASING_PRICE' | 'INVALID_VALUE' | 'TIER_NOT_CHEAPER_THAN_BASE';
 
-/** BR-04: tiers must not conflict – unique min qty, >= MOQ, strictly decreasing price. */
+/** BR-04: tiers must not conflict – unique min qty, strictly decreasing price. */
 export function validatePriceTiers(variant: PriceableVariant): TierValidationError | null {
   const sorted = [...variant.tiers].sort((a, b) => a.minQty - b.minQty);
   let prev: PriceTierInput | undefined;
@@ -37,7 +37,6 @@ export function validatePriceTiers(variant: PriceableVariant): TierValidationErr
 /** Checks one tier on its own against the variant. */
 function tierError(t: PriceTierInput, variant: PriceableVariant): TierValidationError | null {
   if (!Number.isInteger(t.minQty) || t.minQty <= 0 || !Number.isInteger(t.unitPrice) || t.unitPrice < 0) return 'INVALID_VALUE';
-  if (t.minQty < variant.moq) return 'TIER_BELOW_MOQ';
   if (variant.basePrice != null && t.unitPrice >= variant.basePrice) return 'TIER_NOT_CHEAPER_THAN_BASE';
   return null;
 }

@@ -1,4 +1,4 @@
-import type { AdCallToAction, AdCampaignStatus, AdObjective, GoodsReceiptStatus, OrderStatus, PaymentMethod, PaymentStatus, ProductStatus, QuoteStatus, RfqStatus, SocialPostStatus } from './status';
+import type { AdCallToAction, AdCampaignStatus, AdObjective, GoodsReceiptStatus, OrderStatus, PaymentMethod, PaymentStatus, PostTopic, ProductStatus, PurchaseType, QuoteStatus, RfqStatus, SocialPostStatus } from './status';
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   PENDING_CONFIRMATION: 'Chờ xác nhận',
@@ -10,6 +10,8 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 };
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = { UNPAID: 'Chưa thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', PAID: 'Đã thanh toán' };
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { BANK_TRANSFER: 'Chuyển khoản', COD: 'Thanh toán khi nhận hàng (COD)' };
+export const PURCHASE_TYPE_LABEL: Record<PurchaseType, string> = { RETAIL: 'Mua lẻ', WHOLESALE: 'Mua sỉ' };
+export const POST_TOPIC_LABEL: Record<PostTopic, string> = { COSMETICS: 'Mỹ phẩm', SUPPLEMENTS: 'Thực phẩm chức năng', GINSENG: 'Sâm Hàn Quốc' };
 export const RFQ_STATUS_LABEL: Record<RfqStatus, string> = {
   NEW: 'Mới',
   REVIEWING: 'Đang xem xét',
