@@ -32,7 +32,7 @@ const envSchema = z.object({
   SMTP_PORT: z.coerce.number().default(1025),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
-  SMTP_FROM: z.string().default('B2B Cosmetics <no-reply@example.com>'),
+  SMTP_FROM: z.string().default('XQ Beauty & Health <no-reply@example.com>'),
   WEB_URL: z.string().default('http://localhost:3000'),
   ADMIN_URL: z.string().default('http://localhost:3001'),
   ANTHROPIC_API_KEY: z.string().optional(),
@@ -43,7 +43,9 @@ const envSchema = z.object({
   GEMINI_MODEL: z.string().default('gemini-3.8-flash'),
   META_APP_ID: z.string().optional(),
   META_APP_SECRET: z.string().optional(),
-  META_GRAPH_VERSION: z.string().default('v23.0'),
+  META_GRAPH_VERSION: z.string().default('v27.0'),
+  // Bot token from @BotFather: order/payment notifications for staff. Recipients are set in Admin → Cài đặt.
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
   ZALO_APP_ID: z.string().optional(),
   ZALO_APP_SECRET: z.string().optional(),
   // Express "trust proxy": hop count, or "true" to use the left-most X-Forwarded-For (needed behind Next.js rewrite proxies).
