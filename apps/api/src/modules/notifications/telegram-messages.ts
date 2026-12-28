@@ -74,6 +74,11 @@ function transferLines(o: NotifiedOrder, bank: BankInfo | null) {
   ];
 }
 
+function customerLine(c: { fullName: string; companyName: string | null }): string {
+  const company = c.companyName ? ` (${text(c.companyName)})` : '';
+  return `Khách: <b>${text(c.fullName)}</b>${company}`;
+}
+
 export const telegramMessages = {
   orderPlaced(o: NotifiedOrder, bank: BankInfo | null, href: string) {
     const address = [o.address, o.ward, o.district, o.province].filter(Boolean).join(', ');
@@ -81,7 +86,7 @@ export const telegramMessages = {
       `🛒 <b>Đơn hàng mới ${escapeHtml(o.code)}</b>`,
       `${PURCHASE_TYPE_LABEL[o.purchaseType]} · ${vnTime(o.createdAt)}`,
       '',
-      `Khách: <b>${text(o.fullName)}</b>${o.companyName ? ` (${text(o.companyName)})` : ''}`,
+      customerLine(o),
       `SĐT: ${escapeHtml(o.phone)}`,
       o.email && `Email: ${text(o.email)}`,
       `Giao đến: ${text(address, 400)}`,
@@ -101,7 +106,7 @@ export const telegramMessages = {
       `💬 <b>Yêu cầu mua sỉ ${escapeHtml(r.code)}</b>`,
       vnTime(r.createdAt),
       '',
-      `Khách: <b>${text(r.fullName)}</b>${r.companyName ? ` (${text(r.companyName)})` : ''}`,
+      customerLine(r),
       `SĐT/Zalo: ${escapeHtml(r.phone)}`,
       '',
       ...itemLines(r.items, () => ''),
