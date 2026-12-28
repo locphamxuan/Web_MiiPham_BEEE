@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import { z } from 'zod';
-import { formatVnd, resolveUnitPrice } from '@b2b/shared';
+import { formatVnd } from '@b2b/shared';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { env } from '../../config/env.js';
@@ -42,14 +42,14 @@ export type AdProposal = z.infer<typeof adProposalSchema>;
 
 const AD_OBJECTIVE_GUIDE: Record<'AWARENESS' | 'TRAFFIC' | 'ENGAGEMENT', string> = {
   AWARENESS: 'Mục tiêu: tiếp cận nhiều chủ shop/đại lý nhất có thể để họ biết đến nguồn hàng.',
-  TRAFFIC: 'Mục tiêu: đưa người xem bấm vào trang sản phẩm trên website để xem giá sỉ và đặt hàng/nhận báo giá.',
+  TRAFFIC: 'Mục tiêu: đưa người xem bấm vào trang sản phẩm trên website để xem giá và đặt hàng/nhận báo giá sỉ.',
   ENGAGEMENT: 'Mục tiêu: tăng tương tác (bình luận hỏi giá, chia sẻ) với bài quảng cáo.',
 };
 
 const CHANNEL_GUIDE: Record<'FACEBOOK' | 'INSTAGRAM' | 'ZALO_OA', string> = {
   FACEBOOK: 'Facebook Page: 80–200 từ, có thể xuống dòng, emoji vừa phải, có link sản phẩm.',
   INSTAGRAM: 'Instagram: câu mở đầu thu hút, 50–150 từ, emoji vừa phải, link không bấm được nên hướng dẫn "link ở bio".',
-  ZALO_OA: 'Zalo OA: giọng trang trọng hơn, 60–150 từ, thông tin rõ ràng về giá sỉ, MOQ và cách liên hệ.',
+  ZALO_OA: 'Zalo OA: giọng trang trọng hơn, 60–150 từ, thông tin rõ ràng về giá lẻ, giá sỉ và cách liên hệ.',
 };
 
 @Injectable()
@@ -76,11 +76,10 @@ export class AiContentService {
   private productFacts(ctx: Awaited<ReturnType<AiContentService['loadContext']>>) {
     const p = ctx.product;
     const variants = p.variants.map((v) => {
-      const price = resolveUnitPrice({ basePrice: v.basePrice, moq: v.moq, tiers: v.priceTiers }, v.moq);
       const tiers = v.priceTiers.sort((a, b) => a.minQty - b.minQty).map((t) => `từ ${t.minQty}: ${formatVnd(t.unitPrice)}`).join(', ');
-      const priceText = price == null ? 'liên hệ báo giá' : 'giá sỉ ' + formatVnd(price) + '/' + v.unit;
-      const tierText = tiers ? ', bậc giá: ' + tiers : '';
-      return `- ${v.name} (SKU ${v.sku}): ${priceText}, MOQ ${v.moq}${tierText}`;
+      const priceText = v.basePrice == null ? 'liên hệ báo giá' : 'giá bán lẻ ' + formatVnd(v.basePrice) + '/' + v.unit;
+      const tierText = tiers ? ', giá sỉ: ' + tiers : '';
+      return `- ${v.name} (SKU ${v.sku}): ${priceText}${tierText}`;
     });
     const brandOrigin = p.brand?.origin ? ` (${p.brand.origin})` : '';
     return [
@@ -104,16 +103,17 @@ export class AiContentService {
   private systemPrompt(ctx: Awaited<ReturnType<AiContentService['loadContext']>>) {
     const v = ctx.voice;
     return [
-      `Bạn là chuyên viên nội dung cho ${ctx.companyName || 'một nhà phân phối mỹ phẩm sỉ'} – nền tảng B2B bán sỉ mỹ phẩm cho chủ shop, đại lý và doanh nghiệp tại Việt Nam.`,
+      `Bạn là chuyên viên nội dung cho ${ctx.companyName || 'một nhà phân phối mỹ phẩm và sản phẩm sức khoẻ'} – bán lẻ và bán sỉ mỹ phẩm, thực phẩm chức năng, sâm Hàn Quốc tại Việt Nam.`,
       'Viết bằng tiếng Việt có dấu, tự nhiên, đúng chính tả.',
-      v ? `Giọng điệu: ${v.tone}. Đối tượng: ${v.audience}.` : 'Giọng điệu: chuyên nghiệp, thân thiện. Đối tượng: chủ shop mỹ phẩm mua sỉ.',
+      v ? `Giọng điệu: ${v.tone}. Đối tượng: ${v.audience}.` : 'Giọng điệu: chuyên nghiệp, thân thiện. Đối tượng: người tiêu dùng, chủ shop và đại lý.',
       v?.rules ? `Quy tắc thương hiệu: ${v.rules}` : '',
-      'Quy định bắt buộc về quảng cáo mỹ phẩm:',
+      'Quy định bắt buộc về quảng cáo mỹ phẩm và thực phẩm chức năng:',
       '- Chỉ nêu công dụng nằm trong danh sách "đã được doanh nghiệp xác nhận". Không suy diễn thêm công dụng.',
       '- Không dùng từ ngữ mang tính điều trị/y khoa (chữa, trị, điều trị, đặc trị, khỏi bệnh), không cam kết kết quả tuyệt đối, không so sánh hạ thấp sản phẩm khác.',
+      '- Với thực phẩm chức năng và sản phẩm từ sâm: luôn ghi câu "Thực phẩm này không phải là thuốc, không có tác dụng thay thế thuốc chữa bệnh".',
       '- Không bịa giá, chương trình khuyến mãi, chứng nhận hay số liệu không có trong dữ liệu.',
       v?.bannedPhrases.length ? `- Tuyệt đối không dùng các cụm từ: ${v.bannedPhrases.join(', ')}.` : '',
-      'Nội dung hướng tới người mua sỉ: nhấn mạnh nguồn hàng, quy cách, giá sỉ theo số lượng, MOQ và cách đặt hàng/nhận báo giá.',
+      'Khách có thể mua lẻ từ 1 sản phẩm hoặc mua sỉ theo bậc giá: nêu nguồn hàng, quy cách, giá và cách đặt hàng.',
     ]
       .filter(Boolean)
       .join('\n');

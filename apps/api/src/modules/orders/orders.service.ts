@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { canTransition, ORDER_TRANSITIONS, OrderStatus, PlaceOrderInput } from '@b2b/shared';
+import { canTransition, ORDER_TRANSITIONS, OrderStatus, PlaceOrderInput, PurchaseType } from '@b2b/shared';
 import { PrismaService, Tx } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CodeService } from '../audit/code.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { MailService } from '../notifications/mail.service.js';
+import { StaffNotifier } from '../notifications/staff-notifier.service.js';
 import { tpl } from '../notifications/templates.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { randomToken } from '../../common/utils/crypto.js';
@@ -52,6 +53,7 @@ export class OrdersService {
     private readonly lines: LineResolverService,
     private readonly customers: CustomersService,
     private readonly mail: MailService,
+    private readonly staff: StaffNotifier,
     private readonly settings: SettingsService,
   ) {}
 
@@ -67,6 +69,7 @@ export class OrdersService {
       const custId = customerId ?? (await this.customers.upsertLead(tx, { ...input.contact, source: 'order' }));
       return this.createOrder(tx, {
         source: 'DIRECT',
+        purchaseType: input.purchaseType,
         customerId: custId,
         contact: { ...input.contact, ...input.shipping },
         paymentMethod: input.paymentMethod,
@@ -74,7 +77,7 @@ export class OrdersService {
         lines: resolved.map((l) => ({ variantId: l.variantId, productName: l.productName, variantName: l.variantName, sku: l.sku, qty: l.qty, unitPrice: l.unitPrice! })),
       });
     });
-    this.notifyPlaced(order);
+    void this.notifyPlaced(order);
     return { code: order.code, accessToken: order.accessToken, subtotal: order.subtotal, status: order.status };
   }
 
@@ -83,6 +86,7 @@ export class OrdersService {
     tx: Tx,
     p: {
       source: 'DIRECT' | 'RFQ' | 'ADMIN';
+      purchaseType: PurchaseType;
       customerId?: string | null;
       rfqId?: string;
       quoteId?: string;
@@ -102,6 +106,7 @@ export class OrdersService {
       data: {
         code,
         source: p.source,
+        purchaseType: p.purchaseType,
         customerId: p.customerId ?? null,
         rfqId: p.rfqId,
         quoteId: p.quoteId,
@@ -147,7 +152,7 @@ export class OrdersService {
       return updated;
     });
     if (order.email) {
-      const bank = await this.settings.get('bank');
+      const bank = await this.settings.bankAccount();
       this.mail.send({ to: order.email, ...tpl.orderConfirmed(order, bank, this.orderLink(order)) });
     }
     return order;
@@ -182,8 +187,8 @@ export class OrdersService {
   }
 
   /** Manual payment record (bank transfer received / COD collected). */
-  addPayment(id: string, input: { amount: number; method: 'BANK_TRANSFER' | 'COD'; reference?: string; note?: string; paidAt?: Date }, staffId: string) {
-    return this.prisma.$transaction(async (tx) => {
+  async addPayment(id: string, input: { amount: number; method: 'BANK_TRANSFER' | 'COD'; reference?: string; note?: string; paidAt?: Date }, staffId: string) {
+    const { order, payment } = await this.prisma.$transaction(async (tx) => {
       const o = await this.lockOrder(tx, id);
       if (o.status === 'CANCELLED') throw new ConflictException({ code: 'ORDER_CANCELLED', message: 'Đơn hàng đã huỷ' });
       const amount = BigInt(input.amount);
@@ -192,13 +197,32 @@ export class OrdersService {
         data: { orderId: id, amount, method: input.method, reference: input.reference, note: input.note, paidAt: input.paidAt ?? new Date(), recordedById: staffId },
       });
       const paymentStatus = this.paymentStatus(paidAmount, o.total);
-      await tx.order.update({ where: { id }, data: { paidAmount, paymentStatus } });
+      // Money is still due: let the customer report the next transfer.
+      const reopenReport = paymentStatus === 'PAID' ? {} : { transferReportedAt: null };
+      await tx.order.update({ where: { id }, data: { paidAmount, paymentStatus, ...reopenReport } });
       await this.audit.log(
         { action: 'order.payment', entityType: 'Order', entityId: id, before: { paidAmount: o.paidAmount, paymentStatus: o.paymentStatus }, after: { paidAmount, paymentStatus, paymentId: payment.id } },
         tx,
       );
-      return tx.order.findUniqueOrThrow({ where: { id }, include: ORDER_DETAIL_INCLUDE });
+      return { order: await tx.order.findUniqueOrThrow({ where: { id }, include: ORDER_DETAIL_INCLUDE }), payment };
     });
+    void this.staff.paymentRecorded(order, payment);
+    return order;
+  }
+
+  /** The customer says the transfer was made. Reported once per amount due; staff still verify and record the payment. */
+  async reportTransfer(id: string) {
+    const now = new Date();
+    const { count } = await this.prisma.order.updateMany({
+      where: { id, transferReportedAt: null, paymentMethod: 'BANK_TRANSFER', paymentStatus: { not: 'PAID' }, status: { not: 'CANCELLED' } },
+      data: { transferReportedAt: now },
+    });
+    const order = await this.prisma.order.findUniqueOrThrow({ where: { id }, include: ORDER_DETAIL_INCLUDE });
+    if (count) {
+      await this.audit.log({ action: 'order.transfer_reported', entityType: 'Order', entityId: id, after: { transferReportedAt: now } });
+      void this.staff.transferReported(order, now);
+    }
+    return order;
   }
 
   removePayment(orderId: string, paymentId: string) {
@@ -240,13 +264,9 @@ export class OrdersService {
     return o;
   }
 
-  private notifyPlaced(order: Prisma.OrderGetPayload<{ include: typeof ORDER_DETAIL_INCLUDE }>) {
-    if (order.email) this.mail.send({ to: order.email, ...tpl.orderPlaced(order, this.orderLink(order)) });
-    void this.notifyStaff('đơn hàng', order.code, order.fullName, order.phone, `${env().ADMIN_URL}/orders/${order.id}`);
-  }
-
-  async notifyStaff(kind: 'đơn hàng' | 'yêu cầu báo giá', code: string, name: string, phone: string, link: string) {
-    const emails = (await this.settings.get('orderNotifyEmails')) ?? [];
-    for (const to of emails) this.mail.send({ to, ...tpl.staffNewOrder(kind, code, name, phone, link) });
+  /** Tells the customer (email) and the shop (email + Telegram). Also used when a quote is accepted. */
+  async notifyPlaced(order: Prisma.OrderGetPayload<{ include: typeof ORDER_DETAIL_INCLUDE }>) {
+    void this.staff.orderPlaced(order);
+    if (order.email) this.mail.send({ to: order.email, ...tpl.orderPlaced(order, await this.settings.bankAccount(), this.orderLink(order)) });
   }
 }

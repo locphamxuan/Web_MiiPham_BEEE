@@ -41,13 +41,13 @@ export class ExportService {
           columns: [
             { header: 'SKU', key: 'sku', width: 18 }, { header: 'Sản phẩm', key: 'product', width: 40 }, { header: 'Biến thể', key: 'variant', width: 20 },
             { header: 'Danh mục', key: 'category', width: 20 }, { header: 'Thương hiệu', key: 'brand', width: 20 }, { header: 'Trạng thái', key: 'status', width: 12 },
-            { header: 'Giá cơ bản', key: 'price', width: 14 }, { header: 'MOQ', key: 'moq', width: 8 }, { header: 'Bậc giá', key: 'tiers', width: 30 },
+            { header: 'Giá bán lẻ', key: 'price', width: 14 }, { header: 'Bậc giá sỉ', key: 'tiers', width: 30 },
             { header: 'Tồn thực tế', key: 'onHand', width: 12 }, { header: 'Đang giữ', key: 'reserved', width: 10 },
             ...(includeCost ? [{ header: 'Giá nhập (NCC ưu tiên)', key: 'cost', width: 18 }] : []),
           ],
           rows: variants.map((v) => ({
             sku: v.sku, product: v.product.name, variant: v.name, category: v.product.category.name, brand: v.product.brand?.name ?? '',
-            status: PRODUCT_STATUS_LABEL[v.product.status], price: v.basePrice, moq: v.moq,
+            status: PRODUCT_STATUS_LABEL[v.product.status], price: v.basePrice,
             tiers: v.priceTiers.map((t) => `≥${t.minQty}: ${t.unitPrice}`).join('; '),
             onHand: v.stockOnHand, reserved: v.stockReserved,
             ...(includeCost ? { cost: (v as { supplyItems?: { costPrice: number }[] }).supplyItems?.[0]?.costPrice ?? null } : {}),

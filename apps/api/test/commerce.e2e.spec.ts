@@ -1,16 +1,23 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { TelegramService } from '../src/modules/notifications/telegram.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { allKeys, contact, createApp, seedBase, shipping, staffAgent, uniqueEmail, uniquePhone } from './helpers.js';
 
 const API = '/api/v1';
 let app: INestApplication;
 let prisma: PrismaService;
+const telegram: string[] = [];
+const telegramAbout = (code: string, title: string) => vi.waitFor(() => {
+  const found = telegram.filter((m) => m.includes(code) && m.includes(title));
+  expect(found).toHaveLength(1);
+  return found[0]!;
+});
 let fx: Awaited<ReturnType<typeof seedBase>>;
 
 beforeAll(async () => {
-  ({ app, prisma } = await createApp());
+  ({ app, prisma } = await createApp([{ token: TelegramService, value: { notify: (html: string) => Promise.resolve(void telegram.push(html)) } }]));
   fx = await seedBase(prisma);
 });
 afterAll(async () => app?.close());
@@ -49,6 +56,40 @@ describe('Public catalog (AC-01, AC-02, AC-09)', () => {
     expect(res.body.pageSize).toBe(1);
   });
 
+  it('filters by attribute and origin, and lists the matching filter options', async () => {
+    const make = (name: string, origin: string, attributes: [string, string][]) =>
+      prisma.product.create({
+        data: {
+          name, slug: `${name}-${Date.now()}`, origin, categoryId: fx.category.id, status: 'PUBLISHED', publishedAt: new Date(),
+          attributes: { create: attributes.map(([n, value]) => ({ name: n, value })) },
+        },
+      });
+    const root = await make('facet-root', 'Hàn Quốc', [['Tuổi sâm', '6 năm tuổi'], ['Dạng sản phẩm', 'Cao, chiết xuất']]);
+    await make('facet-tea', 'Việt Nam', [['Dạng sản phẩm', 'Trà'], ['Dạng sản phẩm', 'Bột'], ['Nội bộ', 'không lọc']]);
+    const names = async (qs: Record<string, string>) => {
+      const res = await http().get(`${API}/store/products`).query({ category: fx.category.slug, ...qs }).expect(200);
+      return res.body.items.map((p: any) => p.name).sort();
+    };
+    expect(await names({ form: 'Cao, chiết xuất|Trà' })).toEqual(['facet-root', 'facet-tea']);
+    expect(await names({ form: 'Cao, chiết xuất|Trà', origin: 'Hàn Quốc' })).toEqual(['facet-root']);
+    expect(await names({ age: '4 năm tuổi' })).toEqual([]);
+
+    const facets = await http().get(`${API}/store/products/facets`).query({ category: fx.category.slug }).expect(200);
+    expect(facets.body.map((f: any) => f.key)).toEqual(['form', 'age', 'origin']);
+    expect(facets.body[0].values).toContainEqual({ value: 'Trà', count: 1 });
+    const detail = await http().get(`${API}/store/products/${root.slug}`).expect(200);
+    expect(detail.body.attributes).toContainEqual({ name: 'Tuổi sâm', value: '6 năm tuổi' });
+  });
+
+  it('filters news by topic', async () => {
+    const slug = `tin-sam-${Date.now()}`;
+    await prisma.post.create({ data: { slug, title: 'Tin sâm', content: '<p>x</p>', topic: 'GINSENG', status: 'PUBLISHED', publishedAt: new Date() } });
+    const slugs = async (topic: string) => (await http().get(`${API}/store/posts?topic=${topic}`).expect(200)).body.items.map((p: any) => p.slug);
+    expect(await slugs('GINSENG')).toContain(slug);
+    expect(await slugs('COSMETICS')).not.toContain(slug);
+    await http().get(`${API}/store/posts?topic=OTHER`).expect(400);
+  });
+
   it('hides draft products', async () => {
     const draft = await prisma.product.create({ data: { name: 'Hidden', slug: `hidden-${Date.now()}`, categoryId: fx.category.id } });
     await http().get(`${API}/store/products/${draft.slug}`).expect(404);
@@ -56,10 +97,39 @@ describe('Public catalog (AC-01, AC-02, AC-09)', () => {
 });
 
 describe('Direct order (AC-03, AC-04, BR-03, BR-08)', () => {
-  it('rejects quantity below MOQ', async () => {
-    const res = await http().post(`${API}/store/orders`).send({ contact, shipping, paymentMethod: 'BANK_TRANSFER', items: [{ variantId: fx.priced.id, qty: 5 }] }).expect(400);
-    expect(res.body.code).toBe('CART_INVALID');
-    expect(res.body.errors[0].problem).toBe('BELOW_MOQ');
+  it('sells a single unit at the retail price and can be paid right away', async () => {
+    const res = await http().post(`${API}/store/orders`).send({ contact, shipping, paymentMethod: 'BANK_TRANSFER', items: [{ variantId: fx.priced.id, qty: 1 }] }).expect(201);
+    expect(res.body.subtotal).toBe(100_000);
+    const url = `${API}/store/orders/${res.body.code}`;
+    const view = await http().get(`${url}?t=${res.body.accessToken}`).expect(200);
+    expect(view.body).toMatchObject({ purchaseType: 'RETAIL', status: 'PENDING_CONFIRMATION', transferReportedAt: null, payment: { amount: 100_000, memo: res.body.code } });
+    expect(await telegramAbout(res.body.code, 'Đơn hàng mới')).toContain('Mua lẻ');
+
+    // "I have transferred" alerts staff exactly once and leaves the payment status alone
+    await http().post(`${url}/transfer-report?t=wrong`).expect(404);
+    const reported = await http().post(`${url}/transfer-report?t=${res.body.accessToken}`).expect(200);
+    expect(reported.body.transferReportedAt).not.toBeNull();
+    expect(reported.body.paymentStatus).toBe('UNPAID');
+    await http().post(`${url}/transfer-report?t=${res.body.accessToken}`).expect(200);
+    await telegramAbout(res.body.code, 'Khách báo đã chuyển khoản');
+  });
+
+  it('ignores a transfer report on a COD order', async () => {
+    const res = await http().post(`${API}/store/orders`).send({ contact, shipping, purchaseType: 'WHOLESALE', paymentMethod: 'COD', items: [{ variantId: fx.priced.id, qty: 50 }] }).expect(201);
+    const view = await http().post(`${API}/store/orders/${res.body.code}/transfer-report?t=${res.body.accessToken}`).expect(200);
+    expect(view.body).toMatchObject({ purchaseType: 'WHOLESALE', transferReportedAt: null, payment: null });
+  });
+
+  it('never shows the all-zero sample bank account to customers', async () => {
+    const real = await prisma.setting.findUniqueOrThrow({ where: { key: 'bank' } });
+    await prisma.setting.update({ where: { key: 'bank' }, data: { value: { bankBin: '970436', bankName: 'VCB', accountNo: '0000000000', accountName: 'CONG TY MAU' } } });
+    try {
+      const res = await http().post(`${API}/store/orders`).send({ contact, shipping, paymentMethod: 'BANK_TRANSFER', items: [{ variantId: fx.priced.id, qty: 1 }] }).expect(201);
+      const view = await http().get(`${API}/store/orders/${res.body.code}?t=${res.body.accessToken}`).expect(200);
+      expect(view.body.payment).toBeNull();
+    } finally {
+      await prisma.setting.update({ where: { key: 'bank' }, data: { value: real.value as object } });
+    }
   });
 
   it('rejects "contact for price" items for direct order but accepts them in an RFQ', async () => {
@@ -119,9 +189,10 @@ describe('Order lifecycle & payments (ADM-11)', () => {
     const confirmed = await sales.post(`${API}/admin/orders/${order.id}/confirm`).send({ shippingFee: 30_000 }).expect(200);
     expect(confirmed.body.total).toBe(10 * 100_000 + 30_000);
 
-    // Bank transfer info appears for the customer after confirmation
+    // The amount due now includes the shipping fee
     const view = await http().get(`${API}/store/orders/${order.code}?t=${order.accessToken}`).expect(200);
     expect(view.body.payment.qrUrl).toContain('img.vietqr.io');
+    expect(view.body.payment.amount).toBe(10 * 100_000 + 30_000);
 
     // Invalid jump is blocked
     await warehouse.post(`${API}/admin/orders/${order.id}/status`).send({ status: 'COMPLETED' }).expect(400);
@@ -135,6 +206,7 @@ describe('Order lifecycle & payments (ADM-11)', () => {
     expect(p1.body.paymentStatus).toBe('PARTIALLY_PAID');
     const p2 = await sales.post(`${API}/admin/orders/${order.id}/payments`).send({ amount: 530_000, method: 'BANK_TRANSFER' }).expect(201);
     expect(p2.body.paymentStatus).toBe('PAID');
+    await telegramAbout(order.code, 'Đơn đã thanh toán đủ');
     await warehouse.post(`${API}/admin/orders/${order.id}/status`).send({ status: 'COMPLETED' }).expect(200);
 
     const detail = await sales.get(`${API}/admin/orders/${order.id}`).expect(200);
@@ -179,6 +251,9 @@ describe('RFQ → Quote → Order (AC-07, AC-08)', () => {
       .expect(200);
     const order = await prisma.order.findUniqueOrThrow({ where: { code: accepted.body.code }, include: { items: true } });
     expect(order.source).toBe('RFQ');
+    expect(order.purchaseType).toBe('WHOLESALE');
+    await telegramAbout(submitted.body.code, 'Yêu cầu mua sỉ');
+    await telegramAbout(order.code, 'Đơn hàng mới');
     expect(order.items[0]!.unitPrice).toBe(85_000);
     expect(order.shippingFee).toBe(50_000n);
 
@@ -211,6 +286,12 @@ describe('RFQ → Quote → Order (AC-07, AC-08)', () => {
 });
 
 describe('Access control (AC-05, BR-07)', () => {
+  it('only settings managers can use the Telegram endpoints', async () => {
+    await http().get(`${API}/admin/telegram/chats`).expect(401);
+    const sales = await staffAgent(app, 'SALES');
+    await sales.post(`${API}/admin/telegram/test`).send({ chatId: '12345' }).expect(403);
+  });
+
   it('staff endpoints require login and the right permission', async () => {
     await http().get(`${API}/admin/orders`).expect(401);
     const marketing = await staffAgent(app, 'MARKETING');
@@ -249,7 +330,7 @@ describe('Access control (AC-05, BR-07)', () => {
     await owner.patch(`${API}/admin/variants/${fx.priced.id}`).send({ basePrice: 101_000 }).expect(200);
     const v = await prisma.productVariant.findUniqueOrThrow({ where: { id: fx.priced.id }, include: { priceTiers: true } });
     expect(v.priceTiers).toHaveLength(1); // PATCH must not wipe tiers
-    expect(v.moq).toBe(10); // nor reset defaults
+    expect(v.isActive).toBe(true); // nor reset defaults
     const logs = await owner.get(`${API}/admin/audit-logs?entityId=${fx.priced.id}`).expect(200);
     expect(logs.body.items.some((l: any) => l.action === 'variant.price_change')).toBe(true);
   });

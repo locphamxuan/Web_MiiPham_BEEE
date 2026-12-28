@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { toPatch, ZodPipe } from './zod.pipe.js';
 
-const schema = z.object({ name: z.string(), moq: z.number().default(1), tiers: z.array(z.number()).default([]) });
+const schema = z.object({ name: z.string(), qty: z.number().default(1), tiers: z.array(z.number()).default([]) });
 
 describe('toPatch', () => {
   it('does not apply defaults to omitted fields', () => {
     expect(toPatch(schema).parse({ name: 'x' })).toEqual({ name: 'x' });
   });
   it('keeps provided values and validation', () => {
-    expect(toPatch(schema).parse({ moq: 5 })).toEqual({ moq: 5 });
-    expect(() => toPatch(schema).parse({ moq: 'a' })).toThrow();
+    expect(toPatch(schema).parse({ qty: 5 })).toEqual({ qty: 5 });
+    expect(() => toPatch(schema).parse({ qty: 'a' })).toThrow();
   });
 });
 

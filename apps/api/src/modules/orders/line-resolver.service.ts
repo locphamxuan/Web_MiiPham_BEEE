@@ -17,12 +17,11 @@ export interface ResolvedLine {
   sku: string;
   image: string | null;
   qty: number;
-  moq: number;
   unitPrice: number | null;
   lineTotal: number | null;
   stockStatus: StockStatus;
   note?: string;
-  problems: ('NOT_AVAILABLE' | 'BELOW_MOQ' | 'PRICE_ON_REQUEST' | 'OUT_OF_STOCK')[];
+  problems: ('NOT_AVAILABLE' | 'PRICE_ON_REQUEST' | 'OUT_OF_STOCK')[];
 }
 
 /** Resolves cart lines against the live catalog. Prices are always computed server-side. */
@@ -49,14 +48,13 @@ export class LineResolverService {
       if (!v) {
         return {
           variantId: l.variantId, productId: '', productName: 'Sản phẩm không còn tồn tại', productSlug: '', variantName: '', sku: '',
-          image: null, qty: l.qty, moq: 1, unitPrice: null, lineTotal: null, stockStatus: 'OUT_OF_STOCK', note: l.note, problems: ['NOT_AVAILABLE'],
+          image: null, qty: l.qty, unitPrice: null, lineTotal: null, stockStatus: 'OUT_OF_STOCK', note: l.note, problems: ['NOT_AVAILABLE'],
         } satisfies ResolvedLine;
       }
       const problems: ResolvedLine['problems'] = [];
       const visible = v.isActive && !v.deletedAt && v.product.status === 'PUBLISHED' && !v.product.deletedAt;
       if (!visible) problems.push('NOT_AVAILABLE');
-      if (l.qty < v.moq) problems.push('BELOW_MOQ');
-      const unitPrice = resolveUnitPrice({ basePrice: v.basePrice, moq: v.moq, tiers: v.priceTiers }, l.qty);
+      const unitPrice = resolveUnitPrice({ basePrice: v.basePrice, tiers: v.priceTiers }, l.qty);
       if (unitPrice == null) problems.push('PRICE_ON_REQUEST');
       const status = stockStatus(v);
       if (status === 'OUT_OF_STOCK' || (!v.allowBackorder && v.stockOnHand - v.stockReserved < l.qty)) problems.push('OUT_OF_STOCK');
@@ -69,7 +67,6 @@ export class LineResolverService {
         sku: v.sku,
         image: v.product.images[0]?.url ?? null,
         qty: l.qty,
-        moq: v.moq,
         unitPrice,
         lineTotal: unitPrice == null ? null : unitPrice * l.qty,
         stockStatus: status,
@@ -81,10 +78,9 @@ export class LineResolverService {
 
   /** Throws a single explanatory error if any line blocks the given flow. */
   assertValid(lines: ResolvedLine[], flow: 'ORDER' | 'RFQ') {
-    const blocking = flow === 'ORDER' ? ['NOT_AVAILABLE', 'BELOW_MOQ', 'PRICE_ON_REQUEST', 'OUT_OF_STOCK'] : ['NOT_AVAILABLE', 'BELOW_MOQ'];
+    const blocking = flow === 'ORDER' ? ['NOT_AVAILABLE', 'PRICE_ON_REQUEST', 'OUT_OF_STOCK'] : ['NOT_AVAILABLE'];
     const msg: Record<string, (l: ResolvedLine) => string> = {
       NOT_AVAILABLE: (l) => `${l.productName}: sản phẩm không còn kinh doanh`,
-      BELOW_MOQ: (l) => `${l.sku}: số lượng tối thiểu là ${l.moq}`,
       PRICE_ON_REQUEST: (l) => `${l.sku}: sản phẩm cần gửi yêu cầu báo giá`,
       OUT_OF_STOCK: (l) => `${l.sku}: không đủ hàng`,
     };
