@@ -17,6 +17,14 @@ export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 export const PaymentMethod = { BankTransfer: 'BANK_TRANSFER', Cod: 'COD' } as const;
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 
+/** How the customer chose to buy. Informational: the unit price always follows the quantity. */
+export const PurchaseType = { Retail: 'RETAIL', Wholesale: 'WHOLESALE' } as const;
+export type PurchaseType = (typeof PurchaseType)[keyof typeof PurchaseType];
+
+/** News sections of the storefront. */
+export const PostTopic = { Cosmetics: 'COSMETICS', Supplements: 'SUPPLEMENTS', Ginseng: 'GINSENG' } as const;
+export type PostTopic = (typeof PostTopic)[keyof typeof PostTopic];
+
 export const RfqStatus = {
   New: 'NEW',
   Reviewing: 'REVIEWING',

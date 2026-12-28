@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 
+/** Telegram chat id: positive for people, negative for groups and channels. */
+export const telegramChatId = z.string().trim().regex(/^-?\d{5,20}$/, 'Chat ID chỉ gồm chữ số (nhóm có dấu trừ ở đầu)');
+
 export const SETTING_SCHEMAS = {
   company: z.object({
     name: z.string().trim().min(1).max(200),
@@ -18,6 +21,7 @@ export const SETTING_SCHEMAS = {
     accountName: z.string().trim().max(100),
   }),
   orderNotifyEmails: z.array(z.string().trim().email()).max(10),
+  telegramChatIds: z.array(telegramChatId).max(10),
   social: z.object({
     facebook: z.string().trim().max(300).default(''),
     instagram: z.string().trim().max(300).default(''),
@@ -40,6 +44,12 @@ export class SettingsService {
     if (!row) return null;
     const parsed = SETTING_SCHEMAS[key].safeParse(row.value);
     return parsed.success ? (parsed.data as SettingValue<K>) : null;
+  }
+
+  /** Account customers transfer to; null while it is missing or still the all-zero sample, so no one pays a fake account. */
+  async bankAccount(): Promise<SettingValue<'bank'> | null> {
+    const bank = await this.get('bank');
+    return bank && !/^0+$/.test(bank.accountNo) ? bank : null;
   }
 
   async all() {

@@ -9,7 +9,8 @@ export default defineConfig({
     include: ['test/**/*.e2e.spec.ts'],
     environment: 'node',
     globalSetup: ['test/global-setup.ts'],
-    env: { NODE_ENV: 'test', DATABASE_URL: process.env.TEST_DATABASE_URL ?? TEST_DB },
+    // Empty token: a real one in the local .env must never be used by tests.
+    env: { NODE_ENV: 'test', DATABASE_URL: process.env.TEST_DATABASE_URL ?? TEST_DB, TELEGRAM_BOT_TOKEN: '' },
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 120_000,

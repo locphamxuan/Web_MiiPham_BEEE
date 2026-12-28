@@ -4,6 +4,7 @@ import { PrismaService, Tx } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CodeService } from '../audit/code.service.js';
 import { MailService } from '../notifications/mail.service.js';
+import { StaffNotifier } from '../notifications/staff-notifier.service.js';
 import { tpl } from '../notifications/templates.js';
 import { randomToken } from '../../common/utils/crypto.js';
 import { env } from '../../config/env.js';
@@ -38,6 +39,7 @@ export class RfqService {
     private readonly customers: CustomersService,
     private readonly orders: OrdersService,
     private readonly mail: MailService,
+    private readonly staff: StaffNotifier,
   ) {}
 
   rfqLink(r: { code: string; accessToken: string }) {
@@ -75,7 +77,7 @@ export class RfqService {
       return created;
     });
     if (rfq.email) this.mail.send({ to: rfq.email, ...tpl.rfqReceived(rfq, this.rfqLink(rfq)) });
-    void this.orders.notifyStaff('yêu cầu báo giá', rfq.code, rfq.fullName, rfq.phone, `${env().ADMIN_URL}/rfqs/${rfq.id}`);
+    void this.staff.rfqSubmitted(rfq);
     return { code: rfq.code, accessToken: rfq.accessToken, status: rfq.status };
   }
 
@@ -102,7 +104,7 @@ export class RfqService {
       variantName: i.variantName,
       sku: i.sku,
       qty: i.qty,
-      listUnitPrice: resolveUnitPrice({ basePrice: i.variant.basePrice, moq: i.variant.moq, tiers: i.variant.priceTiers }, i.qty),
+      listUnitPrice: resolveUnitPrice({ basePrice: i.variant.basePrice, tiers: i.variant.priceTiers }, i.qty),
     }));
   }
 
@@ -206,6 +208,7 @@ export class RfqService {
       await this.audit.statusChange('Rfq', q.rfqId, q.rfq.status, 'CUSTOMER_CONFIRMED', `Khách chấp nhận ${q.code}`, tx);
       return this.convertInTx(tx, q.rfqId, q.id, shipping, paymentMethod, note);
     });
+    void this.orders.notifyPlaced(order);
     return { code: order.code, accessToken: order.accessToken };
   }
 
@@ -244,6 +247,7 @@ export class RfqService {
     const quote = await tx.quote.findUniqueOrThrow({ where: { id: quoteId }, include: { items: true } });
     const order = await this.orders.createOrder(tx, {
       source: 'RFQ',
+      purchaseType: 'WHOLESALE',
       customerId: rfq.customerId,
       rfqId,
       quoteId,

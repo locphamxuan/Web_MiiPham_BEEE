@@ -53,6 +53,8 @@ pnpm --filter @b2b/api prisma:seed
 ```
 (PowerShell: `$env:DATABASE_URL="..."`.)
 
+Đặt thêm `WEB_URL=https://<web>.vercel.app` khi chạy seed: ảnh sản phẩm mẫu là file tĩnh của storefront và được lưu bằng URL đầy đủ. Danh mục, sản phẩm, giá và tồn kho do seed tạo là **dữ liệu mẫu**, thay bằng hàng thật trước khi bán.
+
 Migration bật Row Level Security cho mọi bảng và thu hồi quyền của `anon`/`authenticated`, nên Data API của Supabase (anon key) không đọc được dữ liệu. Kiểm tra lại ở **Advisors → Security**. Chi tiết: [security.md](security.md).
 
 ### 3. Deploy API lên Vercel
@@ -84,6 +86,7 @@ Biến môi trường (Project → Settings → Environment Variables):
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | key S3 của Supabase |
 | `S3_PUBLIC_URL` | `https://<ref>.supabase.co/storage/v1/object/public/b2b-media` |
 | `SMTP_*` | tuỳ chọn – nếu không cấu hình, email gửi lỗi sẽ chỉ ghi log, không làm hỏng đơn hàng |
+| `TELEGRAM_BOT_TOKEN` | tuỳ chọn – bot báo đơn hàng, xem [telegram-bot.md](telegram-bot.md) |
 | `AI_PROVIDER` | `gemini` (miễn phí, hợp cho demo) hoặc `anthropic` (Claude) |
 | `GEMINI_API_KEY` | khi dùng Gemini – tạo miễn phí tại https://aistudio.google.com/apikey |
 | `ANTHROPIC_API_KEY` | khi dùng Claude |

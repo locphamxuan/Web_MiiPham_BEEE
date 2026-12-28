@@ -60,6 +60,9 @@ services:
         sync: false
       - key: S3_PUBLIC_URL
         sync: false
+      # Order alerts for staff (token from @BotFather, see docs/telegram-bot.md)
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
       # AI drafts: gemini has a free tier; switch to anthropic and set ANTHROPIC_API_KEY for Claude.
       - key: AI_PROVIDER
         value: gemini

@@ -30,7 +30,6 @@ export const variantSchema = z.object({
   name: z.string().trim().min(1).max(120),
   barcode: optStr(64),
   basePrice: z.number().int().nonnegative().nullable(),
-  moq: z.number().int().positive().default(1),
   unit: z.string().trim().max(30).default('cái'),
   weightGram: z.number().int().nonnegative().nullish(),
   lowStockThreshold: z.number().int().nonnegative().default(10),

@@ -1,7 +1,7 @@
 import { Controller, Get, Header, Param } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ZQuery } from '../../common/pipes/zod.pipe.js';
-import { CatalogStoreService, storeProductQuery, StoreProductQuery } from './catalog-store.service.js';
+import { CatalogStoreService, storeFacetQuery, StoreFacetQuery, storeProductQuery, StoreProductQuery } from './catalog-store.service.js';
 
 const CACHE = 'public, max-age=30, stale-while-revalidate=120';
 
@@ -26,6 +26,13 @@ export class CatalogStoreController {
   @Header('Cache-Control', CACHE)
   products(@ZQuery(storeProductQuery) q: StoreProductQuery) {
     return this.catalog.listProducts(q);
+  }
+
+  /** Must stay above products/:slug, which would otherwise match "facets". */
+  @Get('products/facets')
+  @Header('Cache-Control', CACHE)
+  facets(@ZQuery(storeFacetQuery) q: StoreFacetQuery) {
+    return this.catalog.facets(q);
   }
 
   @Get('products/:slug')

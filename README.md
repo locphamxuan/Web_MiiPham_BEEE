@@ -1,4 +1,4 @@
-# Web_MiiPham_BEEE – Backend nền tảng phân phối mỹ phẩm sỉ B2B
+# Web_MiiPham_BEEE – Backend XQ Beauty & Health (mỹ phẩm, thực phẩm chức năng, sâm Hàn Quốc – bán lẻ và sỉ)
 
 REST API (NestJS + Prisma + PostgreSQL) cho Website khách hàng và Admin Dashboard.
 Frontend nằm ở repo [Web_MiiPham_FEEE](https://github.com/locphamxuan/Web_MiiPham_FEEE).
@@ -45,13 +45,17 @@ Các biện pháp bảo mật dữ liệu và checklist trước khi chạy th�
 
 `main` (bản ổn định) ← `dev` (tích hợp) ← `feat/*`, `fix/*`, `chore/*`… tạo từ `dev`, merge qua Pull Request.
 
+## Thông báo đơn hàng
+
+Đơn mới, yêu cầu mua sỉ và báo chuyển khoản được gửi cho nhân viên qua email và bot Telegram: [docs/telegram-bot.md](docs/telegram-bot.md).
+
 ## AI & mạng xã hội
 
 - AI viết nội dung qua adapter `AiProvider` (`apps/api/src/modules/ai`), chọn bằng `AI_PROVIDER`:
   - `anthropic` – Claude: cấu hình `ANTHROPIC_API_KEY` hoặc đăng nhập `ant auth login`.
   - `gemini` – Google Gemini, có gói miễn phí: lấy key tại https://aistudio.google.com/apikey, đặt `GEMINI_API_KEY` (model mặc định `GEMINI_MODEL=gemini-3.8-flash`). Lưu ý: dữ liệu gửi qua gói miễn phí có thể được Google dùng để cải thiện sản phẩm – chỉ gửi dữ liệu sản phẩm đã công khai (hệ thống không gửi giá nhập, nhà cung cấp hay dữ liệu khách hàng).
 - Đăng bài: Facebook Page, Instagram Business (Graph API) và Zalo OA – cần app được Meta/Zalo cấp quyền. Token kênh được mã hoá AES-256-GCM.
-- Quảng cáo Meta (Facebook/Instagram Ads) có người duyệt – module `apps/api/src/modules/ads`:
+- Quảng cáo Meta (Facebook/Instagram Ads, hướng dẫn thiết lập: [docs/meta-ads-setup.md](docs/meta-ads-setup.md)) có người duyệt – module `apps/api/src/modules/ads`:
   - AI đề xuất nội dung, đối tượng và ngân sách (không bao giờ vượt mức người dùng cho phép) → người có quyền `ads.approve` duyệt → bấm **Chạy** mới tạo chiến dịch trên Meta và bắt đầu tiêu tiền.
   - Mỗi tài khoản quảng cáo có **trần ngân sách/ngày**; tổng ngân sách các chiến dịch đang chạy không thể vượt trần (kiểm tra có khoá DB, chống bấm trùng).
   - Người có `ads.manage` tạo/sửa đề xuất, tạm dừng hoặc **dừng khẩn cấp toàn bộ** tài khoản; chạy lại phải có `ads.approve`. Sửa nội dung sẽ huỷ lượt duyệt cũ.

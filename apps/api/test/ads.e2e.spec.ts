@@ -19,9 +19,9 @@ const fakeAi = {
       model: 'fake-model',
       data: {
         campaignName: 'Serum sỉ – tháng 12',
-        primaryText: 'Nguồn serum sỉ chính hãng cho shop mỹ phẩm, giá tốt theo số lượng, MOQ thấp.',
+        primaryText: 'Nguồn serum sỉ chính hãng cho shop mỹ phẩm, giá tốt theo số lượng, mua lẻ từ 1 chai.',
         headline: 'Serum sỉ giá tốt',
-        description: 'MOQ từ 10 chai',
+        description: 'Giá sỉ từ 10 chai',
         callToAction: 'GET_QUOTE',
         ageMin: 10,
         ageMax: 99,

@@ -14,16 +14,15 @@ import {
 const TIER_ERRORS: Record<string, string> = {
   DUPLICATE_MIN_QTY: 'Bậc giá bị trùng số lượng',
   NON_DECREASING_PRICE: 'Giá ở bậc số lượng cao hơn phải thấp hơn',
-  TIER_BELOW_MOQ: 'Số lượng của bậc giá phải ≥ MOQ',
   INVALID_VALUE: 'Giá trị bậc giá không hợp lệ',
-  TIER_NOT_CHEAPER_THAN_BASE: 'Giá bậc phải thấp hơn giá cơ bản',
+  TIER_NOT_CHEAPER_THAN_BASE: 'Giá sỉ phải thấp hơn giá bán lẻ',
 };
 
-export function assertValidTiers(v: Pick<VariantInput, 'basePrice' | 'moq' | 'priceTiers' | 'sku'>) {
+export function assertValidTiers(v: Pick<VariantInput, 'basePrice' | 'priceTiers' | 'sku'>) {
   if (v.basePrice == null && v.priceTiers.length) {
     throw new BadRequestException({ code: 'INVALID_PRICE_TIERS', message: `${v.sku}: sản phẩm "liên hệ giá" không có bậc giá` });
   }
-  const err = validatePriceTiers({ basePrice: v.basePrice, moq: v.moq, tiers: v.priceTiers });
+  const err = validatePriceTiers({ basePrice: v.basePrice, tiers: v.priceTiers });
   if (err) throw new BadRequestException({ code: 'INVALID_PRICE_TIERS', message: `${v.sku}: ${TIER_ERRORS[err]}` });
 }
 
@@ -259,13 +258,12 @@ export class CatalogAdminService {
     const merged = {
       sku: input.sku ?? before.sku,
       basePrice: input.basePrice !== undefined ? input.basePrice : before.basePrice,
-      moq: input.moq ?? before.moq,
       priceTiers: input.priceTiers ?? before.priceTiers.map((t) => ({ minQty: t.minQty, unitPrice: t.unitPrice })),
     };
     assertValidTiers(merged);
     const { priceTiers, ...rest } = input;
     const updated = await this.prisma.$transaction(async (tx) => {
-      // Tiers must be re-validated against new base price/MOQ even when only those changed.
+      // Tiers must be re-validated against new base price even when only that changed.
       await tx.priceTier.deleteMany({ where: { variantId: id } });
       await tx.priceTier.createMany({ data: merged.priceTiers.map((t) => ({ ...t, variantId: id })) });
       const v = await tx.productVariant.update({ where: { id }, data: rest, include: { priceTiers: { orderBy: { minQty: 'asc' } } } });
@@ -273,13 +271,13 @@ export class CatalogAdminService {
       return v;
     });
     const priceChanged =
-      before.basePrice !== updated.basePrice || before.moq !== updated.moq || JSON.stringify(before.priceTiers.map((t) => [t.minQty, t.unitPrice])) !== JSON.stringify(merged.priceTiers.map((t) => [t.minQty, t.unitPrice]));
+      before.basePrice !== updated.basePrice || JSON.stringify(before.priceTiers.map((t) => [t.minQty, t.unitPrice])) !== JSON.stringify(merged.priceTiers.map((t) => [t.minQty, t.unitPrice]));
     await this.audit.log({
       action: priceChanged ? 'variant.price_change' : 'variant.update', // BR-10: price changes are audited explicitly
       entityType: 'ProductVariant',
       entityId: id,
-      before: { basePrice: before.basePrice, moq: before.moq, tiers: before.priceTiers.map((t) => ({ minQty: t.minQty, unitPrice: t.unitPrice })), sku: before.sku, name: before.name },
-      after: { basePrice: updated.basePrice, moq: updated.moq, tiers: merged.priceTiers, sku: updated.sku, name: updated.name },
+      before: { basePrice: before.basePrice, tiers: before.priceTiers.map((t) => ({ minQty: t.minQty, unitPrice: t.unitPrice })), sku: before.sku, name: before.name },
+      after: { basePrice: updated.basePrice, tiers: merged.priceTiers, sku: updated.sku, name: updated.name },
     });
     return updated;
   }

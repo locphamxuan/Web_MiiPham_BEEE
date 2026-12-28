@@ -36,6 +36,7 @@ function publicOrder(o: any) {
     paymentStatus: o.paymentStatus,
     paymentMethod: o.paymentMethod,
     source: o.source,
+    purchaseType: o.purchaseType,
     fullName: o.fullName,
     phone: o.phone,
     email: o.email,
@@ -51,6 +52,7 @@ function publicOrder(o: any) {
     discount: o.discount,
     total: o.total,
     paidAmount: o.paidAmount,
+    transferReportedAt: o.transferReportedAt,
     carrier: o.carrier,
     trackingCode: o.trackingCode,
     cancelReason: o.cancelReason,
@@ -92,7 +94,7 @@ export class StoreOrdersController {
     private readonly settings: SettingsService,
   ) {}
 
-  /** Live price/MOQ/stock check for the cart page (cart itself lives in the browser). */
+  /** Live price/stock check for the cart page (cart itself lives in the browser). */
   @Post('cart/price')
   @HttpCode(200)
   @ApiZodBody(cartSchema)
@@ -103,7 +105,7 @@ export class StoreOrdersController {
       items,
       subtotal: priced.reduce((s, i) => s + (i.lineTotal ?? 0), 0),
       canOrder: items.length > 0 && items.every((i) => i.problems.length === 0),
-      canRequestQuote: items.length > 0 && items.every((i) => !i.problems.includes('NOT_AVAILABLE') && !i.problems.includes('BELOW_MOQ')),
+      canRequestQuote: items.length > 0 && items.every((i) => !i.problems.includes('NOT_AVAILABLE')),
     };
   }
 
@@ -126,9 +128,16 @@ export class StoreOrdersController {
   /** Order page via secret link (sent by email) – works for guests (BR-07). */
   @Get('orders/:code')
   async orderByToken(@Param('code') code: string, @Query('t') token?: string) {
-    const o = await this.prisma.order.findUnique({ where: { code }, include: { items: true } });
-    if (!o || !token || !safeEqual(o.accessToken, token)) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy đơn hàng' });
-    return this.withPayment(o);
+    return this.withPayment(await this.findByToken(code, token));
+  }
+
+  /** "I have transferred" button: alerts staff on Telegram, does not change the payment status. */
+  @Post('orders/:code/transfer-report')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async reportTransfer(@Param('code') code: string, @Query('t') token?: string) {
+    const o = await this.findByToken(code, token);
+    return this.withPayment(await this.orders.reportTransfer(o.id));
   }
 
   /** Guest lookup by order code + phone used at checkout. */
@@ -199,12 +208,19 @@ export class StoreOrdersController {
     return items.map((r) => ({ ...publicRfq(r), accessToken: r.accessToken }));
   }
 
+  private async findByToken(code: string, token?: string) {
+    const o = await this.prisma.order.findUnique({ where: { code }, include: { items: true } });
+    if (!o || !token || !safeEqual(o.accessToken, token)) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Không tìm thấy đơn hàng' });
+    return o;
+  }
+
+  /** Bank details are available right after checkout; the shipping fee is added to the amount due once staff confirm it. */
   private async withPayment(o: any) {
     const base = publicOrder(o);
-    if (o.paymentMethod !== 'BANK_TRANSFER' || o.paymentStatus === 'PAID' || o.status === 'CANCELLED' || o.status === 'PENDING_CONFIRMATION') {
+    if (o.paymentMethod !== 'BANK_TRANSFER' || o.paymentStatus === 'PAID' || o.status === 'CANCELLED') {
       return { ...base, payment: null };
     }
-    const bank = await this.settings.get('bank');
+    const bank = await this.settings.bankAccount();
     const due = Number(o.total - o.paidAmount);
     return { ...base, payment: bank ? { ...bank, amount: due, memo: o.code, qrUrl: vietQrUrl(bank, due, o.code) } : null };
   }

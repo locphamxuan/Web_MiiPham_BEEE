@@ -25,7 +25,7 @@
 
 ## Business rules to preserve
 
-- Prices/totals are always computed server-side (`resolveUnitPrice`); quantity ≥ MOQ (BR-03).
+- Prices/totals are always computed server-side (`resolveUnitPrice`). Customers can buy from one unit (no MOQ); wholesale prices are the quantity tiers (BR-03).
 - Store APIs use explicit whitelist mappers – never expose cost prices, suppliers, exact stock or internal notes (BR-05).
 - Orders and RFQ→order conversion run in a transaction and snapshot name/SKU/qty/price (BR-08); stock rows are locked in id order.
 - Soft delete business data (BR-09); audit price, permission, order status and marketing changes (BR-10).

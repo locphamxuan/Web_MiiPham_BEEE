@@ -58,13 +58,14 @@ Số tiền: <b>${money(amount)}</b><br>Nội dung: <b>${escapeHtml(code)}</b></
 }
 
 export const tpl = {
-  orderPlaced(o: { code: string; fullName: string; subtotal: bigint; paymentMethod: PaymentMethod; items: Line[] }, link: string) {
+  orderPlaced(o: { code: string; fullName: string; subtotal: bigint; total: bigint; paymentMethod: PaymentMethod; items: Line[] }, bank: BankInfo | null, link: string) {
     return {
       subject: `Đã nhận đơn hàng ${o.code}`,
       html: layout(
         `Cảm ơn bạn đã đặt hàng!`,
         `<p>Xin chào ${escapeHtml(o.fullName)}, chúng tôi đã nhận đơn <b>${o.code}</b>.</p>${itemsTable(o.items, true)}
 <p>Tạm tính: <b>${money(o.subtotal)}</b> (chưa gồm phí vận chuyển).<br>Hình thức thanh toán: ${PAYMENT_METHOD_LABEL[o.paymentMethod]}.</p>
+${o.paymentMethod === 'BANK_TRANSFER' ? paymentBlock(bank, Number(o.total), o.code) : ''}
 <p>Nhân viên sẽ liên hệ xác nhận đơn và phí vận chuyển. Theo dõi đơn tại: <a href="${link}">${link}</a></p>`,
       ),
     };

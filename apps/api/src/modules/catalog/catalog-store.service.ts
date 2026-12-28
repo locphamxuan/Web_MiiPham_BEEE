@@ -6,6 +6,21 @@ import { paginate, skipTake } from '../../common/utils/pagination.js';
 import { searchProductIds } from './search.js';
 import { publicProductCard, publicProductDetail } from './public-mappers.js';
 
+/** Product attributes customers can filter by: URL parameter → attribute name entered in the admin. */
+const FACET_ATTRIBUTES = { need: 'Nhu cầu', skin: 'Loại da', nutrient: 'Nhóm dưỡng chất', form: 'Dạng sản phẩm', age: 'Tuổi sâm' } as const;
+type FacetKey = keyof typeof FACET_ATTRIBUTES;
+const FACET_KEYS = Object.keys(FACET_ATTRIBUTES) as FacetKey[];
+
+/** "a|b" → ["a", "b"]. Values are free Vietnamese text that may contain commas, hence the pipe. */
+const values = z
+  .string()
+  .max(500)
+  .transform((s) => s.split('|').map((v) => v.trim()).filter(Boolean))
+  .optional();
+
+export const storeFacetQuery = z.object({ category: z.string().trim().max(140).optional(), brand: z.string().trim().max(500).optional() });
+export type StoreFacetQuery = z.infer<typeof storeFacetQuery>;
+
 export const storeProductQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(60).default(24),
@@ -15,13 +30,19 @@ export const storeProductQuery = z.object({
   minPrice: z.coerce.number().int().nonnegative().optional(),
   maxPrice: z.coerce.number().int().nonnegative().optional(),
   inStock: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  origin: values,
+  need: values,
+  skin: values,
+  nutrient: values,
+  form: values,
+  age: values,
   featured: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   sort: z.enum(['newest', 'price_asc', 'price_desc', 'name']).default('newest'),
 });
 export type StoreProductQuery = z.infer<typeof storeProductQuery>;
 
 const VARIANT_PUBLIC_SELECT = {
-  id: true, sku: true, name: true, unit: true, basePrice: true, moq: true, stockOnHand: true, stockReserved: true,
+  id: true, sku: true, name: true, unit: true, basePrice: true, stockOnHand: true, stockReserved: true,
   lowStockThreshold: true, allowBackorder: true, isActive: true,
 } as const;
 
@@ -72,10 +93,13 @@ export class CatalogStoreService {
   }
 
   async listProducts(q: StoreProductQuery) {
-    const and: Prisma.ProductWhereInput[] = [VISIBLE];
+    const and = await this.scope(q);
     if (q.q) and.push({ id: { in: await searchProductIds(this.prisma, q.q, true) } });
-    if (q.category) and.push({ categoryId: { in: await this.categoryWithDescendants(q.category) } });
-    if (q.brand) and.push({ brand: { slug: { in: q.brand.split(',').map((s) => s.trim()).filter(Boolean) } } });
+    if (q.origin?.length) and.push({ origin: { in: q.origin } });
+    for (const key of FACET_KEYS) {
+      const selected = q[key];
+      if (selected?.length) and.push({ attributes: { some: { name: FACET_ATTRIBUTES[key], value: { in: selected } } } });
+    }
     if (q.minPrice != null || q.maxPrice != null) and.push({ priceFrom: { gte: q.minPrice, lte: q.maxPrice } });
     if (q.featured) and.push({ isFeatured: true });
     if (q.inStock) {
@@ -92,6 +116,27 @@ export class CatalogStoreService {
       this.prisma.product.count({ where }),
     ]);
     return paginate(items.map(publicProductCard), total, q.page, q.pageSize);
+  }
+
+  /** Filter options that exist within a category/brand, with how many products each one has. */
+  async facets(q: StoreFacetQuery) {
+    const where: Prisma.ProductWhereInput = { AND: await this.scope(q) };
+    const [origins, attributes] = await Promise.all([
+      this.prisma.product.groupBy({ by: ['origin'], where, _count: { _all: true }, orderBy: { origin: 'asc' } }),
+      this.prisma.productAttribute.groupBy({
+        by: ['name', 'value'],
+        where: { product: where, name: { in: Object.values(FACET_ATTRIBUTES) } },
+        _count: { _all: true },
+        orderBy: { value: 'asc' },
+      }),
+    ]);
+    const groups = FACET_KEYS.map((key) => ({
+      key: key as string,
+      label: FACET_ATTRIBUTES[key] as string,
+      values: attributes.filter((a) => a.name === FACET_ATTRIBUTES[key]).map((a) => ({ value: a.value, count: a._count._all })),
+    }));
+    const origin = { key: 'origin', label: 'Xuất xứ', values: origins.flatMap((o) => (o.origin ? [{ value: o.origin, count: o._count._all }] : [])) };
+    return [...groups, origin].filter((g) => g.values.length > 0);
   }
 
   async productBySlug(slug: string) {
@@ -128,6 +173,14 @@ export class CatalogStoreService {
   /** Sitemap support: slugs + last modified only. */
   sitemap() {
     return this.prisma.product.findMany({ where: VISIBLE, select: { slug: true, updatedAt: true }, orderBy: { updatedAt: 'desc' } });
+  }
+
+  /** Visible products, narrowed to a category (with its children) and/or brands. */
+  private async scope(q: StoreFacetQuery): Promise<Prisma.ProductWhereInput[]> {
+    const and: Prisma.ProductWhereInput[] = [VISIBLE];
+    if (q.category) and.push({ categoryId: { in: await this.categoryWithDescendants(q.category) } });
+    if (q.brand) and.push({ brand: { slug: { in: q.brand.split(',').map((s) => s.trim()).filter(Boolean) } } });
+    return and;
   }
 
   private async categoryWithDescendants(slug: string): Promise<string[]> {
