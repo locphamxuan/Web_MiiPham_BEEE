@@ -40,6 +40,17 @@ enum PaymentMethod {
   COD
 }
 
+enum PurchaseType {
+  RETAIL
+  WHOLESALE
+}
+
+enum PostTopic {
+  COSMETICS
+  SUPPLEMENTS
+  GINSENG
+}
+
 enum OrderSource {
   DIRECT
   RFQ
@@ -353,8 +364,9 @@ model ProductVariant {
   sku               String    @unique
   name              String
   barcode           String?
-  /// null = "liên hệ báo giá" (RFQ only)
+  /// Retail price of one unit; null = "liên hệ báo giá" (RFQ only)
   basePrice         Int?
+  /// Legacy: customers can buy from one unit, nothing reads this any more (kept so old values are not lost)
   moq               Int       @default(1)
   unit              String    @default("cái")
   weightGram        Int?
@@ -593,47 +605,50 @@ model QuoteItem {
 }
 
 model Order {
-  id                String        @id @default(cuid())
-  code              String        @unique
+  id                 String        @id @default(cuid())
+  code               String        @unique
   /// Guest lookup (code + phone) brute-force protection, per order
-  lookupFailures    Int           @default(0)
-  lookupLockedUntil DateTime?
-  source            OrderSource   @default(DIRECT)
-  customerId        String?
-  customer          Customer?     @relation(fields: [customerId], references: [id])
-  rfqId             String?
-  rfq               Rfq?          @relation(fields: [rfqId], references: [id])
-  quoteId           String?
-  quote             Quote?        @relation(fields: [quoteId], references: [id])
-  status            OrderStatus   @default(PENDING_CONFIRMATION)
-  paymentStatus     PaymentStatus @default(UNPAID)
-  paymentMethod     PaymentMethod @default(BANK_TRANSFER)
-  fullName          String
-  phone             String
-  email             String?
-  companyName       String?
-  taxCode           String?
-  address           String
-  ward              String?
-  district          String?
-  province          String
-  note              String?
-  internalNote      String?
-  subtotal          BigInt
-  shippingFee       BigInt        @default(0)
-  discount          BigInt        @default(0)
-  total             BigInt
-  paidAmount        BigInt        @default(0)
-  carrier           String?
-  trackingCode      String?
-  accessToken       String        @unique
-  cancelReason      String?
-  confirmedAt       DateTime?
-  shippedAt         DateTime?
-  completedAt       DateTime?
-  cancelledAt       DateTime?
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  lookupFailures     Int           @default(0)
+  lookupLockedUntil  DateTime?
+  source             OrderSource   @default(DIRECT)
+  purchaseType       PurchaseType  @default(RETAIL)
+  customerId         String?
+  customer           Customer?     @relation(fields: [customerId], references: [id])
+  rfqId              String?
+  rfq                Rfq?          @relation(fields: [rfqId], references: [id])
+  quoteId            String?
+  quote              Quote?        @relation(fields: [quoteId], references: [id])
+  status             OrderStatus   @default(PENDING_CONFIRMATION)
+  paymentStatus      PaymentStatus @default(UNPAID)
+  paymentMethod      PaymentMethod @default(BANK_TRANSFER)
+  fullName           String
+  phone              String
+  email              String?
+  companyName        String?
+  taxCode            String?
+  address            String
+  ward               String?
+  district           String?
+  province           String
+  note               String?
+  internalNote       String?
+  subtotal           BigInt
+  shippingFee        BigInt        @default(0)
+  discount           BigInt        @default(0)
+  total              BigInt
+  paidAmount         BigInt        @default(0)
+  /// The customer pressed "I have transferred" (a claim to verify, not a payment)
+  transferReportedAt DateTime?
+  carrier            String?
+  trackingCode       String?
+  accessToken        String        @unique
+  cancelReason       String?
+  confirmedAt        DateTime?
+  shippedAt          DateTime?
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
   items    OrderItem[]
   payments Payment[]
@@ -727,6 +742,7 @@ model Post {
   excerpt     String?
   content     String
   coverUrl    String?
+  topic       PostTopic?
   status      ContentStatus @default(DRAFT)
   publishedAt DateTime?
   createdAt   DateTime      @default(now())
