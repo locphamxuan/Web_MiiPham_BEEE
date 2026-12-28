@@ -123,10 +123,17 @@ async function seedBrands(prisma: PrismaClient) {
   return ids;
 }
 
+/** CC BY photos must name their author; the other catalog photos need no credit (see docs/image-sources.md in the frontend repo). */
+const PHOTO_CREDITS: Record<string, string> = {
+  SM001: 'Eugene Kim (Wikimedia Commons, CC BY 2.0), đã cắt khung',
+  SM002: 'IsaacMao (Wikimedia Commons, CC BY 2.0), đã cắt khung',
+};
+
 function description(p: (typeof products)[number], isFood: boolean): string {
   const points = p.points.map((x) => `<li>${x}</li>`).join('');
   const notice = isFood ? `<p><strong>${NOT_MEDICINE}</strong></p>` : '';
-  return `<p>${p.short}</p><ul>${points}</ul>${notice}<p><em>Hình ảnh mang tính minh hoạ.</em></p>`;
+  const credit = PHOTO_CREDITS[p.code] ? ` Ảnh: ${PHOTO_CREDITS[p.code]}.` : '';
+  return `<p>${p.short}</p><ul>${points}</ul>${notice}<p><em>Hình ảnh mang tính minh hoạ.${credit}</em></p>`;
 }
 
 async function seedProducts(prisma: PrismaClient, webUrl: string, categories: Map<string, string>, brands: Map<string, string>) {
